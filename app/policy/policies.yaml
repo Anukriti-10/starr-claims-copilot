@@ -1,0 +1,93 @@
+# Structured version of the three Starr policy wordings (policies/*.pdf).
+#
+# The rules engine reads ONLY this file for numbers. Every rule names the clause
+# it comes from, and every clause keeps its exact wording so the officer can see
+# the source. tests/test_policy_catalog.py checks that each clause text below
+# really appears in the PDF wording, so a citation can never be invented.
+#
+# Changing a limit = edit this file + add a CHANGELOG entry + rerun evals.
+
+defaults: &defaults
+  waiting_periods:
+    initial_days: 30                    # 3.1
+    specific_months: 24                 # 3.2
+    specific_conditions: [cataract, inguinal hernia, knee replacement, hysterectomy, kidney stones]
+  proportionate:                        # 4.2
+    reduced: [nursing, doctor_visit, surgeon, anaesthetist, ot]
+    not_reduced: [pharmacy, implants, consumables, diagnostics]
+  non_payable_items:                    # 5.1
+    - admission kit
+    - toiletries
+    - attendant charges
+    - documentation charges
+    - gloves
+    - diet charges for attendant
+    - telephone charges
+    - cosmetic charges
+  clauses: &common_clauses
+    "1.3": "Sum insured is the maximum amount payable in a policy year."
+    "3.1": "Expenses for any illness contracted within 30 days of the first policy start date are not payable. This does not apply to accidents."
+    "3.2": "Treatment of cataract, inguinal hernia, knee replacement, hysterectomy and kidney stones is payable only after 24 months of continuous coverage from the first policy start date."
+    "4.2": "If the insured stays in a room with rent above the limit in 4.1, room rent is paid up to the limit, and nursing charges, doctor visit charges, surgeon fees, anaesthetist fees and OT charges are paid in the same proportion as the room rent limit bears to the room rent actually charged. Pharmacy, implants, consumables and diagnostics are not reduced."
+    "5.1": "The following are not payable: admission kit, toiletries, attendant charges, documentation charges, gloves, diet charges for attendant, telephone charges, cosmetic charges."
+    "5.2": "Cosmetic treatment, self-inflicted injury and treatment outside India are excluded."
+    "7.4": "Claims supported by duplicate, altered or inconsistent documents will be investigated and may be denied."
+
+plans:
+  smart:
+    name: Starr Smart Health
+    wording_file: smart_policy_wording.pdf
+    <<: *defaults
+    room_rent:                          # 4.1
+      normal: {percent_of_sum_insured: 1.0}
+      icu: {percent_of_sum_insured: 2.0}
+    sub_limits:                         # 4.3
+      cataract: {amount: 40000, per: eye}
+    co_pay:                             # 6.1
+      - {percent: 10, when: {min_age: 61}, clause: "6.1"}
+    clauses:
+      <<: *common_clauses
+      "4.1": "Room rent is payable up to 1% of the sum insured per day for a normal room and 2% of the sum insured per day for ICU."
+      "4.3": "Cataract surgery is paid up to INR 40,000 per eye, inclusive of all charges, after other deductions."
+      "6.1": "A co-payment of 10% applies when the insured person is aged 61 or above at admission, after all other deductions and sub-limits."
+
+  family:
+    name: Starr Family Floater
+    wording_file: family_policy_wording.pdf
+    <<: *defaults
+    room_rent:
+      normal: {amount_per_day: 6000}
+      icu: {amount_per_day: 12000}
+    sub_limits:
+      cataract: {amount: 35000, per: eye}
+    co_pay: []
+    clauses:
+      <<: *common_clauses
+      "4.1": "Room rent is payable up to INR 6,000 per day for a normal room and INR 12,000 per day for ICU."
+      "4.3": "Cataract surgery is paid up to INR 35,000 per eye, inclusive of all charges, after other deductions."
+      "6.1": "No co-payment applies."
+
+  senior:
+    name: Starr Senior Care
+    wording_file: senior_policy_wording.pdf
+    <<: *defaults
+    room_rent:
+      normal: {amount_per_day: 5000}
+      icu: {amount_per_day: 10000}
+    sub_limits:
+      cataract: {amount: 30000, per: eye}
+    co_pay:
+      - {percent: 20, when: {}, clause: "6.1"}
+    clauses:
+      <<: *common_clauses
+      "4.1": "Room rent is payable up to INR 5,000 per day for a normal room and INR 10,000 per day for ICU."
+      "4.3": "Cataract surgery is paid up to INR 30,000 per eye, inclusive of all charges, after other deductions."
+      "6.1": "A co-payment of 20% applies to every admissible claim, after all other deductions and sub-limits."
+
+# Business settings that are NOT in the wording. Confirm each with Starr's claims head (see docs/M1).
+settings:
+  # 'approve' when only non-payable items were removed and they are a small share of the bill;
+  # the gold set approves at 98.5% paid (CLM017) and marks 90.9% paid as partial (CLM002).
+  approve_min_paid_ratio: 0.95
+  # Diagnoses treated as accidents for the 30-day initial waiting period (3.1).
+  accident_keywords: [fracture, injury, accident, trauma, burn, laceration, dislocation, road traffic, rta, fall]
