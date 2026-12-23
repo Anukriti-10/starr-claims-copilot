@@ -8,5 +8,5 @@ Status: work in progress (Round 2, 21–27 Dec 2026).
 
 | Date | Tool | What it produced | What I checked or changed |
 |---|---|---|---|
-| 21 Dec | Claude (claude.ai) | Initial data analysis of the claims pack and first version of the ingestion, rules engine, fraud checks, SOAP adapter, API, workbench, tests, and evals | Reviewed setup guide and builder's handbook; ran the full reference test suite (24 passed) |
-| 23 Dec | Antigravity (AI assistant) | Helped inspect local setup, initialize the repository, and stage the skeleton and ingestion modules | Verified `.gitignore` excludes `.env`/`.venv`, checked git status before committing, and ran tests |
+| 21 Dec | Claude (claude.ai) | First version of the ingestion pipeline (`app/ingestion/`) and OCR repair tests (`tests/test_ocr_repair.py`) | Reviewed structure; verified tests pass |
+| 23 Dec | Antigravity | Helped verify local setup, initialize the git repo, create `.venv`, and add the skeleton and ingestion commits | Verified `.gitignore` excludes `.env`/`.venv`, checked `git status` and secret scan, ran `python -m pytest -q` (7 passed) |
