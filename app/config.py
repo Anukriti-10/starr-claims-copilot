@@ -21,7 +21,7 @@ class Settings:
     allow_private_urls: bool = field(default_factory=lambda: _bool("ALLOW_PRIVATE_URLS"))
     # core system (SOAP). mode: soap | mock | documents
     core_mode: str = field(default_factory=lambda: os.getenv("CORE_MODE", "mock"))
-    core_url: str = field(default_factory=lambda: os.getenv("CORE_URL", "https://d1qs58m00pgcoj.cloudfront.net/"))
+    core_url: str = field(default_factory=lambda: os.getenv("CORE_URL", "https://d1zpa9eaxy19y4.cloudfront.net/core"))
     core_username: str = field(default_factory=lambda: os.getenv("CORE_USERNAME", "sandbox"))
     core_password: str = field(default_factory=lambda: os.getenv("CORE_PASSWORD", ""))
     core_timeout_s: float = field(default_factory=lambda: float(os.getenv("CORE_TIMEOUT_S", "15")))
