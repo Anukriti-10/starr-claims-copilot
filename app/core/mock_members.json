@@ -1,0 +1,466 @@
+{
+ "STH2400074": {
+  "name": "Geeta Menon",
+  "plan": "Starr Smart Health",
+  "dob": "1974-03-09",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM001"
+ },
+ "STH2401147": {
+  "name": "Dinesh Naidu",
+  "plan": "Starr Smart Health",
+  "dob": "1985-12-10",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM002"
+ },
+ "STH2402405": {
+  "name": "Venkat Pillai",
+  "plan": "Starr Smart Health",
+  "dob": "1976-04-23",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM003"
+ },
+ "STH2400222": {
+  "name": "Lalitha Bhatt",
+  "plan": "Starr Family Floater",
+  "dob": "1988-01-10",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM032"
+ },
+ "STH2402479": {
+  "name": "Mohan Joshi",
+  "plan": "Starr Family Floater",
+  "dob": "1990-01-26",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM005"
+ },
+ "STH2402516": {
+  "name": "Anita Flyer",
+  "plan": "Starr Family Floater",
+  "dob": "1966-08-02",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM006"
+ },
+ "STH2401221": {
+  "name": "Naveen Lyer",
+  "plan": "Starr Family Floater",
+  "dob": "1970-06-13",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM007"
+ },
+ "STH2402072": {
+  "name": "Arvind Rao",
+  "plan": "Starr Smart Health",
+  "dob": "1991-05-16",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM008"
+ },
+ "STH2400555": {
+  "name": "Arvind Chauhan",
+  "plan": "Starr Senior Care",
+  "dob": "1963-01-08",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM009"
+ },
+ "STH2402960": {
+  "name": "Anita Das",
+  "plan": "Starr Family Floater",
+  "dob": "1987-01-14",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM010"
+ },
+ "STH2401776": {
+  "name": "Shobha Kulkarni",
+  "plan": "Starr Smart Health",
+  "dob": "1968-04-12",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM011"
+ },
+ "STH2401961": {
+  "name": "Prakash Bhatt",
+  "plan": "Starr Smart Health",
+  "dob": "1980-02-03",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM012"
+ },
+ "STH2401702": {
+  "name": "Naveen Joshi",
+  "plan": "Starr Senior Care",
+  "dob": "1951-02-22",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM013"
+ },
+ "STH2400962": {
+  "name": "Geeta Saxena",
+  "plan": "Starr Senior Care",
+  "dob": "1955-01-08",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM014"
+ },
+ "STH2400518": {
+  "name": "Kavita Saxena",
+  "plan": "Starr Smart Health",
+  "dob": "1985-05-25",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM015"
+ },
+ "STH2402368": {
+  "name": "Anita Bhatt",
+  "plan": "Starr Smart Health",
+  "dob": "1967-10-08",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM016"
+ },
+ "STH2402775": {
+  "name": "Prakash Saxena",
+  "plan": "Starr Smart Health",
+  "dob": "1968-08-22",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM017"
+ },
+ "STH2400814": {
+  "name": "Lalitha Joshi",
+  "plan": "Starr Senior Care",
+  "dob": "1958-05-13",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM018"
+ },
+ "STH2401591": {
+  "name": "Anita Joshi",
+  "plan": "Starr Family Floater",
+  "dob": "1976-11-08",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM019"
+ },
+ "STH2401443": {
+  "name": "Naveen Das",
+  "plan": "Starr Family Floater",
+  "dob": "1966-05-17",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM020"
+ },
+ "STH2402627": {
+  "name": "Naveen Menon",
+  "plan": "Starr Smart Health",
+  "dob": "1983-10-12",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM056"
+ },
+ "STH2402183": {
+  "name": "Ramesh Lyer",
+  "plan": "Starr Smart Health",
+  "dob": "1974-08-28",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM022"
+ },
+ "STH2401332": {
+  "name": "Rekha Bhatt",
+  "plan": "Starr Smart Health",
+  "dob": "1975-03-24",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM023"
+ },
+ "STH2400111": {
+  "name": "Mohan Pillai",
+  "plan": "Starr Smart Health",
+  "dob": "1995-05-27",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM024"
+ },
+ "STH2400851": {
+  "name": "Arvind Naidu",
+  "plan": "Starr Senior Care",
+  "dob": "1958-04-16",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM025"
+ },
+ "STH2401369": {
+  "name": "Naveen Menon",
+  "plan": "Starr Family Floater",
+  "dob": "1969-03-25",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM026"
+ },
+ "STH2401998": {
+  "name": "Lalitha Saxena",
+  "plan": "Starr Smart Health",
+  "dob": "1980-05-12",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM027"
+ },
+ "STH2401924": {
+  "name": "Arvind Menon",
+  "plan": null,
+  "dob": "1987-05-05",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM028"
+ },
+ "STH2402109": {
+  "name": "Geeta Das",
+  "plan": "Starr Smart Health",
+  "dob": "1984-08-12",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM029"
+ },
+ "STH2402442": {
+  "name": "Rekha Pillal",
+  "plan": "Starr Senior Care",
+  "dob": "1951-07-25",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM030"
+ },
+ "STH2401665": {
+  "name": "Mohan Das",
+  "plan": "Starr Senior Care",
+  "dob": "1963-12-04",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM031"
+ },
+ "STH2402220": {
+  "name": "Rekha Naidu",
+  "plan": "Starr Smart Health",
+  "dob": "1972-02-12",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM033"
+ },
+ "STH2401110": {
+  "name": "Geeta Chauhan",
+  "plan": "Starr Smart Health",
+  "dob": "1971-04-12",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM034"
+ },
+ "STH2403219": {
+  "name": "Venkat Lyer",
+  "plan": "Starr Senior Care",
+  "dob": "1956-02-14",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM035"
+ },
+ "STH2400740": {
+  "name": "Prakash Bhatt",
+  "plan": "Starr Smart Health",
+  "dob": "1976-09-22",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM036"
+ },
+ "STH2402923": {
+  "name": "Naveen Menon",
+  "plan": "Starr Smart Health",
+  "dob": "1980-08-15",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM037"
+ },
+ "STH2402849": {
+  "name": "Mohan Agarwal",
+  "plan": "Starr Senior Care",
+  "dob": "1961-01-18",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM038"
+ },
+ "STH2402035": {
+  "name": "Lalitha Chauhan",
+  "plan": null,
+  "dob": "1998-03-24",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM039"
+ },
+ "STH2402590": {
+  "name": "Prakash Pillai",
+  "plan": "Starr Senior Care",
+  "dob": "1962-02-07",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM040"
+ },
+ "STH2400185": {
+  "name": "Rekha Menon",
+  "plan": "Starr Smart Health",
+  "dob": "1995-01-09",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM041"
+ },
+ "STH2403182": {
+  "name": "Dinesh Naidu",
+  "plan": "Starr Smart Health",
+  "dob": "2000-10-21",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM042"
+ },
+ "STH2400925": {
+  "name": "Rekha Kulkarni",
+  "plan": "Starr Senior Care",
+  "dob": "1964-07-26",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM043"
+ },
+ "STH2400666": {
+  "name": "Venkat Pillai",
+  "plan": "Starr Smart Health",
+  "dob": "1974-07-12",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM044"
+ },
+ "STH2400888": {
+  "name": "Venkat Lyer",
+  "plan": "Starr Smart Health",
+  "dob": "1972-08-19",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM045"
+ },
+ "STH2400481": {
+  "name": "Arvind Saxena",
+  "plan": "Starr Senior Care",
+  "dob": "1952-09-07",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM046"
+ },
+ "STH2403293": {
+  "name": "Prakash Agarwal",
+  "plan": "Starr Smart Health",
+  "dob": "1968-12-11",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM047"
+ },
+ "STH2402257": {
+  "name": "Lalitha Agarwal",
+  "plan": "Starr Smart Health",
+  "dob": "1995-04-11",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM048"
+ },
+ "STH2401036": {
+  "name": "Ramesh Pillai",
+  "plan": "Starr Senior Care",
+  "dob": "1965-09-25",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM049"
+ },
+ "STH2402664": {
+  "name": "Arvind Kulkarni",
+  "plan": null,
+  "dob": "1955-04-03",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM050"
+ },
+ "STH2400259": {
+  "name": "Venkat Das",
+  "plan": "Starr Senior Care",
+  "dob": "1961-01-22",
+  "sum_insured": 1000000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM051"
+ },
+ "STH2401295": {
+  "name": "Prakash Menon",
+  "plan": "Starr Smart Health",
+  "dob": "2002-01-07",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM052"
+ },
+ "STH2400407": {
+  "name": "Sunita Pillai",
+  "plan": null,
+  "dob": "1960-10-17",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM053"
+ },
+ "STH2400777": {
+  "name": "Anita Menon",
+  "plan": "Starr Family Floater",
+  "dob": "1989-03-09",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM054"
+ },
+ "STH2400703": {
+  "name": "Venkat Menon",
+  "plan": null,
+  "dob": "1980-09-17",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM055"
+ },
+ "STH2401480": {
+  "name": "Kavita Agarwal",
+  "plan": "Starr Smart Health",
+  "dob": "1990-05-09",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM057"
+ },
+ "STH2402886": {
+  "name": "Usha Joshi",
+  "plan": "Starr Smart Health",
+  "dob": "1995-05-02",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM058"
+ },
+ "STH2402812": {
+  "name": "Arvind Rao",
+  "plan": "Starr Smart Health",
+  "dob": "1963-12-25",
+  "sum_insured": 300000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM059"
+ },
+ "STH2400444": {
+  "name": "Naveen Joshi",
+  "plan": "Starr Senior Care",
+  "dob": "1962-07-12",
+  "sum_insured": 500000.0,
+  "first_policy_start": "2023-04-01",
+  "source_claim": "CLM060"
+ }
+}

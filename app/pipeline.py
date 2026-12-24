@@ -1,0 +1,244 @@
+"""The claim pipeline, run by a worker for each claim.
+
+  download → per page: render, OCR, classify, parse (+ vision for weak pages)
+  → reconcile documents → member from core (SOAP) → fraud signals
+  → deterministic adjudication → decision → audit → (optional) push to core
+Every step records its latency; LLM calls record tokens and ₹ cost.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import time
+from dataclasses import asdict
+from datetime import date
+
+from sqlalchemy import delete, select
+
+from app import audit
+from app.adjudication.engine import adjudicate
+from app.adjudication.facts import build_facts
+from app.core.service import member_for
+from app.db import session_scope
+from app.fraud.signals import detect, flag_names
+from app.ingestion.extract import extract_file, needs_vision
+from app.ingestion.fetch import download
+from app.ingestion.reconcile import reconcile
+from app.ingestion.render import to_jpeg_bytes
+from app.jobs import enqueue, handler
+from app.llm import assist
+from app.llm import client as llm
+from app.models import BillFingerprint, Claim, ClaimFile, LlmUsage, PageAsset, now
+from app.policy import catalog
+
+log = logging.getLogger("pipeline")
+HARD_BLOCKERS = ("plan_unknown", "sum_insured_unknown")
+
+
+def _stage(claim_id: str, stage: str, progress: int) -> None:
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        c.stage, c.progress = stage, progress
+
+
+def _usage(s, claim_id: str, step: str, usage: dict | None) -> float:
+    if not usage:
+        return 0.0
+    s.add(LlmUsage(claim_id=claim_id, step=step, **{k: usage[k] for k in ("provider", "model", "input_tokens", "output_tokens", "cost_inr", "latency_s")}))
+    return usage["cost_inr"]
+
+
+@handler("process")
+def process_claim(claim_id: str, payload: dict | None = None) -> None:
+    t_all = time.perf_counter()
+    timings: dict[str, float] = {}
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        c.status, c.stage, c.progress, c.started_at, c.error = "processing", "downloading", 5, now(), None
+        policy_number, network, claim_type = c.policy_number, c.network, c.claim_type
+
+    # 1. download
+    t = time.perf_counter()
+    with session_scope() as s:
+        files = s.execute(select(ClaimFile).where(ClaimFile.claim_id == claim_id).order_by(ClaimFile.position)).scalars().all()
+        for f in files:
+            if f.content is None and f.url:
+                data, name = download(f.url)
+                f.content, f.size, f.sha256 = data, len(data), hashlib.sha256(data).hexdigest()
+                f.filename = f.filename or name
+        blobs = [(f.position, f.filename, f.content) for f in files]
+    timings["download_s"] = round(time.perf_counter() - t, 3)
+
+    # 2. extract every page
+    t = time.perf_counter()
+    extracted, cost, vision_pages = [], 0.0, 0
+    for n, (pos, name, data) in enumerate(blobs):
+        for page in extract_file(data, pos, name):
+            reasons = needs_vision(page.extraction)
+            if reasons and llm.enabled():
+                try:
+                    jpeg = to_jpeg_bytes(page.image.image, 85)
+                    page.extraction, usage = assist.read_page(page.extraction, jpeg)
+                    vision_pages += 1
+                    with session_scope() as s:
+                        cost += _usage(s, claim_id, "vision_page", usage)
+                except Exception as exc:  # the model is an enhancer; OCR result stands if it fails
+                    log.warning("vision failed on %s p%s: %s", claim_id, pos, exc)
+            page.extraction.issues += [f"weak_ocr:{r}" for r in reasons]
+            extracted.append(page)
+        _stage(claim_id, "extracting", 10 + int(60 * (n + 1) / max(1, len(blobs))))
+    timings["extract_s"] = round(time.perf_counter() - t, 3)
+    with session_scope() as s:
+        s.execute(delete(PageAsset).where(PageAsset.claim_id == claim_id))
+        for p in extracted:
+            prev = p.image.preview
+            s.add(PageAsset(claim_id=claim_id, file_index=p.image.file_index, page_index=p.image.page_index,
+                            doc_type=p.extraction.doc_type, jpeg=to_jpeg_bytes(prev, 82), width=prev.width,
+                            height=prev.height, ocr_text=p.extraction.text))
+
+    # 3. one view of the claim
+    t = time.perf_counter()
+    view = reconcile([(p.extraction, p.dhash) for p in extracted])
+    timings["reconcile_s"] = round(time.perf_counter() - t, 3)
+
+    # 4. member record from the core system (fallback: ID card)
+    _stage(claim_id, "core_lookup", 75)
+    t = time.perf_counter()
+    id_card = {"name": view.value("patient_name"), "plan": view.value("plan"), "sum_insured": view.value("sum_insured"),
+               "dob": view.value("dob"), "first_policy_start": None}
+    member, member_source, core_error = member_for(policy_number or view.value("policy_number"), id_card)
+    timings["core_s"] = round(time.perf_counter() - t, 3)
+
+    # 5. fraud signals (compare with bills already seen on other claims)
+    _stage(claim_id, "fraud_checks", 85)
+    t = time.perf_counter()
+    with session_scope() as s:
+        prior = [{"claim_id": b.claim_id, "bill_no": b.bill_no, "hospital": b.hospital, "items_total": b.items_total, "dhash": b.dhash}
+                 for b in s.execute(select(BillFingerprint).where(BillFingerprint.claim_id != claim_id)).scalars()]
+    flags = detect(view, today=date.today(), prior_bills=prior,
+                   member=member if member_source in ("core", "cache") else None)
+    timings["fraud_s"] = round(time.perf_counter() - t, 3)
+
+    # 6. adjudicate (deterministic)
+    _stage(claim_id, "adjudicating", 92)
+    t = time.perf_counter()
+    facts = build_facts(view, member, network=network, claim_type=claim_type)
+    adj = adjudicate(facts)
+    suggestions = {}
+    if llm.enabled():
+        for b in adj.blockers:
+            if b.startswith("uncategorised_item:"):
+                try:
+                    cat, usage = assist.suggest_category(b.split(":", 1)[1])
+                    suggestions[b.split(":", 1)[1]] = cat
+                    with session_scope() as s:
+                        cost += _usage(s, claim_id, "categorise", usage)
+                except Exception as exc:
+                    log.warning("category suggestion failed: %s", exc)
+    timings["adjudicate_s"] = round(time.perf_counter() - t, 3)
+
+    reasons = [f["detail"] for f in flags]
+    hard = [b for b in adj.blockers if b.startswith(HARD_BLOCKERS)]
+    if "bill" in view.missing_documents:
+        hard.append("no_final_bill")
+    decision = "query" if (flags or hard) else adj.base_decision
+    if hard:
+        reasons += [f"Cannot decide automatically: {h.replace('_', ' ')}." for h in hard]
+    fields = {"patient_name": view.value("patient_name"), "admission_date": view.value("admission_date"),
+              "discharge_date": view.value("discharge_date"), "diagnosis": view.value("diagnosis"),
+              "total_billed": adj.total_billed}
+    result = {"decision": decision, "payable_amount": adj.payable, "fields": fields, "fraud_flags": flag_names(flags)}
+    timings["total_s"] = round(time.perf_counter() - t_all, 3)
+    detail = {
+        "fields": {k: (asdict(v) if v else None) for k, v in view.fields.items()},
+        "alternatives": {k: [asdict(c) for c in v] for k, v in view.alternatives.items()},
+        "bills": view.bills, "duplicate_pages": view.duplicate_pages, "page_types": view.page_types,
+        "missing_documents": view.missing_documents,
+        "pages": [{"file_index": p.extraction.file_index, "page_index": p.extraction.page_index,
+                   "doc_type": p.extraction.doc_type, "type_confidence": p.extraction.type_confidence,
+                   "engine": p.extraction.engine, "issues": p.extraction.issues,
+                   "fields": {k: asdict(v) for k, v in p.extraction.fields.items()},
+                   "timings": p.timings} for p in extracted],
+        "member": member, "member_source": member_source, "core_error": core_error,
+        "plan": facts.plan, "plan_name": catalog.plan(facts.plan)["name"] if facts.plan else None,
+        "age_at_admission": facts.age_at_admission, "network": network, "claim_type": claim_type,
+        "adjudication": adj.to_dict(), "fraud": flags, "reasons": reasons, "hard_blockers": hard,
+        "category_suggestions": suggestions, "timings": timings, "vision_pages": vision_pages,
+        "citations": {cl: catalog.citation(facts.plan, cl) for cl in adj.clauses_applied + (["7.4"] if flags else [])} if facts.plan else {},
+    }
+
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        c.status, c.stage, c.progress, c.ready_at = "ready", "ready", 100, now()
+        c.decision, c.payable_amount, c.total_billed = decision, adj.payable, adj.total_billed
+        c.fraud_flags, c.result, c.detail, c.cost_inr = flag_names(flags), result, detail, round(cost, 4)
+        c.review_status, c.final_decision, c.final_payable = "pending", None, None
+        s.execute(delete(BillFingerprint).where(BillFingerprint.claim_id == claim_id))
+        for b in view.bills:
+            s.add(BillFingerprint(claim_id=claim_id, bill_no=b["bill_no"], hospital=b["hospital"],
+                                  items_total=b["items_total"], dhash=b.get("dhash")))
+        audit.record(s, "system", "auto_decision", claim_id, {
+            "decision": decision, "payable_amount": adj.payable, "fraud_flags": flag_names(flags),
+            "clauses": adj.clauses_applied, "member_source": member_source, "engine": "rules-v1"})
+        if settings_auto_push() and decision == "approve":
+            enqueue(s, claim_id, "core_push", {"by": "system"}, priority=3)
+
+
+def settings_auto_push() -> bool:
+    from app.config import settings
+    return settings.core_auto_push
+
+
+@handler("process:failed")
+def process_failed(claim_id: str, payload: dict | None) -> None:
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        if c:
+            c.status, c.stage, c.error = "failed", "failed", (payload or {}).get("error")
+            audit.record(s, "system", "processing_failed", claim_id, payload)
+
+
+@handler("core_push")
+def core_push(claim_id: str, payload: dict | None = None) -> None:
+    """Push the final decision to the core, exactly once (idempotency key + status check)."""
+    from app.core.service import client
+    from app.models import CoreOutbox
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        decision = c.final_decision or c.decision
+        amount = c.final_payable if c.final_payable is not None else c.payable_amount
+        key = hashlib.sha256(f"{claim_id}|{decision}|{amount}|{c.reviewed_at or c.ready_at}".encode()).hexdigest()[:40]
+        ob = s.execute(select(CoreOutbox).where(CoreOutbox.idempotency_key == key)).scalar_one_or_none()
+        if ob is None:
+            ob = CoreOutbox(claim_id=claim_id, idempotency_key=key, payload={"decision": decision, "payable": amount})
+            s.add(ob)
+            s.flush()
+        if ob.status == "confirmed":
+            return
+        ob.attempts += 1
+        policy = c.policy_number
+        reason = "; ".join((c.detail or {}).get("reasons", [])) or "Payable as per policy"
+    core = client()
+    res = core.submit_decision(claim_id, policy or "", decision, int(amount or 0), reason, key)
+    with session_scope() as s:
+        ob = s.execute(select(CoreOutbox).where(CoreOutbox.idempotency_key == key)).scalar_one()
+        ob.status, ob.core_reference = "sent", res.get("reference")
+        c = s.get(Claim, claim_id)
+        c.core_status = res.get("status") or "sent"
+        audit.record(s, "system", "core_push", claim_id, {"key": key, "reference": res.get("reference"), "decision": decision, "payable": amount})
+        enqueue(s, claim_id, "core_reconcile", {"key": key}, delay_s=20, priority=4)
+
+
+@handler("core_reconcile")
+def core_reconcile(claim_id: str, payload: dict | None = None) -> None:
+    """Ask the core what it holds for this claim and record it; mismatches show in the workbench."""
+    from app.core.service import client
+    from app.models import CoreOutbox
+    res = client().claim_status(claim_id)
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        c.core_status = res.get("status") or "unknown"
+        ob = s.execute(select(CoreOutbox).where(CoreOutbox.idempotency_key == (payload or {}).get("key"))).scalar_one_or_none()
+        if ob and res.get("status") and res["status"] != "NotFound":
+            ob.status = "confirmed"
+        audit.record(s, "system", "core_reconcile", claim_id, res)
