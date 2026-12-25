@@ -1,14 +1,61 @@
 # Changelog
 
-## [Unreleased] — change request (unlocks 23 Dec, 10:00 IST)
+## [1.1.0] — change request M7 for the 2027 policy year
 
-*To be filled when the change request arrives: a new claim type and a new co-pay rule. Record what changed, why, the files touched, and the eval results before and after.*
+**Shipped to the live link:** TODO real date and time of the deploy (IST)
 
-## [1.0.0] — 21 Dec 2026
+### What changed
 
-- Ingestion: PDF and photo rendering with deskew; local OCR with word boxes; page classification; template parsing; row-by-row bill table reader with checksum validation and guarded OCR repair.
-- Adjudication: deterministic rules for clauses 3.1, 3.2, 4.1, 4.2, 4.3, 5.1, 5.2, 6.1 and the sum insured (1.3); per-line rounding matching the gold set.
-- Fraud: duplicate_bill (across claims, by bill number and image hash), impossible_dates, total_mismatch, name_age_mismatch.
-- Core: SOAP adapter with session refresh, retries, idempotent outbox, status reconcile; mock core for development. The real contract still needs checking with `scripts/probe_core.py`.
-- Workbench: queue, source-linked fields with highlights, line-by-line reasons with clause text, approve/override with reason, audit trail, metrics, upload, document chat.
-- Evals: gold set 20/20 decisions and payable amounts, field F1 1.0, ₹0 per claim (local OCR).
+- **Rules by date.** `policies.yaml` now has `rule_versions`. The version is chosen from the claim's admission date: before 1 Jan 2027 the old rules, from that day the new ones.
+- **Day-care claims (CR-1).** A claim is day-care when the discharge summary says so, or admission and discharge are on the same date. The room-rent limit (4.1) and proportionate deduction (4.2) are skipped. Non-payables, waiting periods, the cataract sub-limit and co-pay still apply.
+- **Non-network co-pay (CR-2).** 15% is added to any age co-pay, 30% at most in total. The percentages are added and applied once, after all other deductions.
+- **Unknown network status goes to an officer.** The officer sets it on the claim; we remember it for that hospital and work the claim out again.
+- **Test hook:** the result has one new field, `"claim_type": "inpatient" | "daycare"`. Nothing else in the hook changed.
+- **Workbench:** claim type in the queue, on the claim and in the decision reasons; a hospital panel to set network status.
+- **LLM clause interpretation (M3).** With a model configured, it reads the clause wording for diagnoses and bill lines the tables do not know. An answer counts only if its quote is word for word in the clause. A possible exclusion goes to an officer, never straight to zero.
+
+### Why
+
+Starr Health approved two changes for its new policy year. The wording is in `policies/change_request_2027.md`.
+
+### Effect on claims already in the queue
+
+- Queued claims need nothing: the worker picks the rules by admission date.
+- Finished 2026 claims are not recalculated. All 60 public claims were run on the code before and after the rule change: same decision, amount and clauses.
+- Finished claims admitted in 2027 that the old code had handled are queued again at start-up (`app/rollout.py`), unless an officer has already decided them.
+
+### Results before and after
+
+| | Before | After |
+|---|---|---|
+| Our 14 change-request cases correct | 3/14 | 14/14 |
+| Total payable error on them | ₹44,584 | ₹0 |
+| Gold set: decisions and payable exact | 20/20 | 20/20 |
+
+### Assumptions to confirm with Starr
+
+- A claim admitted before 1 Jan 2027 is reported as `inpatient` even if it was a same-day stay, because the day-care type did not exist under those rules.
+- `CR-1` and `CR-2` are our own ids. The three policy PDFs do not contain these rules yet.
+- Dates up to `FUTURE_DATE_GRACE_DAYS` ahead are accepted with a note to the officer. The demo uses 120 days so 2027 claims can be tried before they happen; production should use 1.
+
+### Fixed
+
+- **Honest bills flagged as tampered.** A dotted zero read as 9 raised `total_mismatch` on 3 of the 60 public claims (CLM031, CLM033, CLM057). Doubtful digits are now compared with the page's own zeros (`app/ingestion/digits.py`). The two bills whose printed totals really differ (CLM008, CLM041) are still flagged.
+- **Different bills flagged as duplicates.** Clean bills on one template look alike. An image match now also needs the same amount and admission date.
+- **The original bill flagged instead of only its copy.** A claim is now compared only with claims received before it, so sending CLM004 again no longer flags it because CLM032 copied it. If a copy finishes first, it is checked again once the original is in.
+- **Failed claims stayed on "processing".** When retries ran out, the failure handler waited for a lock its own caller held.
+- **The audit chain could break** when two workers wrote at the same moment.
+- **Reconcile could confirm a decision the core never got.** The core answers `PENDING` for a claim it does not know. A reference number and the same amount are now required.
+- **Age at admission** is worked out from the date of birth. The core's `Age` is the age today.
+- The mock core now holds the sandbox's real policy start dates, so waiting-period rejections show up in tests.
+- `.env` is loaded automatically; a redirect can no longer lead a download to an internal address.
+
+## [1.0.0] — first version
+
+Written on 21 Dec 2026, committed in steps from 23 to 25 Dec.
+
+- Ingestion: PDF and photo rendering with deskew; local OCR with word boxes; page classification; template parsing; row-by-row bill reader with a checksum.
+- Adjudication: clauses 3.1, 3.2, 4.1, 4.2, 4.3, 5.1, 5.2, 6.1 and the sum insured (1.3).
+- Fraud: `duplicate_bill`, `impossible_dates`, `total_mismatch`, `name_age_mismatch`.
+- Core: SOAP adapter with session refresh, retries and an idempotent outbox, matched to the live sandbox on 24 Dec.
+- Job queue with retries, hash-chained audit trail, test hook.
