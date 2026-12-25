@@ -20,6 +20,8 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
+from .digits import glyphs
+
 STRICT_MONEY = re.compile(r"^\d{1,3}(?:,\d{2,3})*\.\d{2}$|^\d+\.\d{2}$")
 
 
@@ -143,9 +145,11 @@ def read_table(image: Image.Image, label_top: int, amount_top: int, bottom: int,
         desc = read_label(image.crop((label_x0, lb[0] - 4, label_x1, lb[1] + 4)))
         rows.append({"description": desc, "amount": value, "raw": raw, "conf": conf, "alternatives": alts,
                      "amount_band": band, "label_x1": label_x1,
+                     "glyphs": glyphs(grey[max(0, band[0] - 4):band[1] + 4, amount_x0:right]),
                      "bbox_px": [label_x0, min(band[0], lb[0]), right, max(band[1], lb[1])]})
     tb = total_band[0]
-    total = {"amount": total_band[1], "raw": total_band[2], "conf": total_band[3], "bbox_px": [amount_x0, tb[0], right, tb[1]]}
+    total = {"amount": total_band[1], "raw": total_band[2], "conf": total_band[3], "bbox_px": [amount_x0, tb[0], right, tb[1]],
+             "glyphs": glyphs(grey[max(0, tb[0] - 4):tb[1] + 4, amount_x0:right])}
     return rows, total
 
 

@@ -1,0 +1,764 @@
+{
+  "claims": 20,
+  "fields": {
+    "patient_name": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "admission_date": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "discharge_date": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "diagnosis": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "total_billed": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "field_micro_f1": 1.0,
+  "payable": {
+    "exact": 20,
+    "within_1_rupee": 20,
+    "mean_abs_error_inr": 0.0,
+    "max_abs_error_inr": 0
+  },
+  "decision_accuracy": 1.0,
+  "decision_confusion": {
+    "approve": {
+      "approve": 6
+    },
+    "partial": {
+      "partial": 12
+    },
+    "query": {
+      "query": 2
+    }
+  },
+  "citations_exact": 20,
+  "cost_inr_per_claim": 0.0,
+  "latency_s": {
+    "download_s": {
+      "p50": 0.0,
+      "p95": 0.01
+    },
+    "extract_s": {
+      "p50": 28.23,
+      "p95": 40.47
+    },
+    "reconcile_s": {
+      "p50": 0.0,
+      "p95": 0.0
+    },
+    "core_s": {
+      "p50": 0.02,
+      "p95": 0.04
+    },
+    "fraud_s": {
+      "p50": 0.0,
+      "p95": 0.01
+    },
+    "adjudicate_s": {
+      "p50": 0.0,
+      "p95": 0.0
+    },
+    "total_s": {
+      "p50": 28.34,
+      "p95": 40.59
+    }
+  },
+  "settings": {
+    "core_mode": "mock",
+    "llm_provider": "none"
+  },
+  "rows": [
+    {
+      "claim_id": "CLM001",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 51300,
+      "gold_payable": 51300,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Geeta Menon",
+        "admission_date": "2026-11-21",
+        "discharge_date": "2026-11-27",
+        "diagnosis": "Dengue fever",
+        "total_billed": 51950
+      },
+      "wall_s": 25.42
+    },
+    {
+      "claim_id": "CLM002",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 29900,
+      "gold_payable": 29900,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Dinesh Naidu",
+        "admission_date": "2026-10-02",
+        "discharge_date": "2026-10-04",
+        "diagnosis": "Pneumonia",
+        "total_billed": 32900
+      },
+      "wall_s": 25.9
+    },
+    {
+      "claim_id": "CLM003",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 83767,
+      "gold_payable": 83767,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Venkat Pillai",
+        "admission_date": "2026-11-21",
+        "discharge_date": "2026-11-27",
+        "diagnosis": "Dengue fever",
+        "total_billed": 139300
+      },
+      "wall_s": 25.96
+    },
+    {
+      "claim_id": "CLM004",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 35700,
+      "gold_payable": 35700,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Lalitha Bhatt",
+        "admission_date": "2026-10-04",
+        "discharge_date": "2026-10-07",
+        "diagnosis": "Typhoid fever",
+        "total_billed": 35950
+      },
+      "wall_s": 25.6
+    },
+    {
+      "claim_id": "CLM005",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 33733,
+      "gold_payable": 33733,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Mohan Joshi",
+        "admission_date": "2026-10-04",
+        "discharge_date": "2026-10-07",
+        "diagnosis": "Pneumonia",
+        "total_billed": 53200
+      },
+      "wall_s": 26.73
+    },
+    {
+      "claim_id": "CLM006",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 84400,
+      "gold_payable": 84400,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Anita Iyer",
+        "admission_date": "2026-11-05",
+        "discharge_date": "2026-11-07",
+        "diagnosis": "Acute appendicitis",
+        "total_billed": 85600
+      },
+      "wall_s": 29.36
+    },
+    {
+      "claim_id": "CLM007",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 83900,
+      "gold_payable": 83900,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Naveen Iyer",
+        "admission_date": "2026-10-14",
+        "discharge_date": "2026-10-20",
+        "diagnosis": "Pneumonia",
+        "total_billed": 84900
+      },
+      "wall_s": 41.85
+    },
+    {
+      "claim_id": "CLM008",
+      "decision": "query",
+      "gold_decision": "query",
+      "payable": 43743,
+      "gold_payable": 43743,
+      "fraud_flags": [
+        "total_mismatch"
+      ],
+      "fields": {
+        "patient_name": "Arvind Rao",
+        "admission_date": "2026-11-17",
+        "discharge_date": "2026-11-22",
+        "diagnosis": "Dengue fever",
+        "total_billed": 57250
+      },
+      "wall_s": 24.17
+    },
+    {
+      "claim_id": "CLM009",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 100080,
+      "gold_payable": 100080,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Arvind Chauhan",
+        "admission_date": "2026-10-22",
+        "discharge_date": "2026-10-28",
+        "diagnosis": "Fracture of radius",
+        "total_billed": 125700
+      },
+      "wall_s": 32.07
+    },
+    {
+      "claim_id": "CLM010",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 44145,
+      "gold_payable": 44145,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Anita Das",
+        "admission_date": "2026-10-14",
+        "discharge_date": "2026-10-18",
+        "diagnosis": "Typhoid fever",
+        "total_billed": 68100
+      },
+      "wall_s": 25.02
+    },
+    {
+      "claim_id": "CLM011",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 114500,
+      "gold_payable": 114500,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Shobha Kulkarni",
+        "admission_date": "2026-10-25",
+        "discharge_date": "2026-10-28",
+        "diagnosis": "Acute appendicitis",
+        "total_billed": 114750
+      },
+      "wall_s": 27.91
+    },
+    {
+      "claim_id": "CLM012",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 40000,
+      "gold_payable": 40000,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Prakash Bhatt",
+        "admission_date": "2026-10-08",
+        "discharge_date": "2026-10-09",
+        "diagnosis": "Cataract",
+        "total_billed": 107800
+      },
+      "wall_s": 30.12
+    },
+    {
+      "claim_id": "CLM013",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 24000,
+      "gold_payable": 24000,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Naveen Joshi",
+        "admission_date": "2026-11-15",
+        "discharge_date": "2026-11-16",
+        "diagnosis": "Cataract",
+        "total_billed": 84500
+      },
+      "wall_s": 29.64
+    },
+    {
+      "claim_id": "CLM014",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 56080,
+      "gold_payable": 56080,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Geeta Saxena",
+        "admission_date": "2026-11-21",
+        "discharge_date": "2026-11-27",
+        "diagnosis": "Pneumonia",
+        "total_billed": 70500
+      },
+      "wall_s": 20.61
+    },
+    {
+      "claim_id": "CLM015",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 59845,
+      "gold_payable": 59845,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Kavita Saxena",
+        "admission_date": "2026-11-24",
+        "discharge_date": "2026-11-28",
+        "diagnosis": "Dengue fever",
+        "total_billed": 97000
+      },
+      "wall_s": 23.83
+    },
+    {
+      "claim_id": "CLM016",
+      "decision": "query",
+      "gold_decision": "query",
+      "payable": 40000,
+      "gold_payable": 40000,
+      "fraud_flags": [
+        "impossible_dates"
+      ],
+      "fields": {
+        "patient_name": "Anita Bhatt",
+        "admission_date": "2026-10-16",
+        "discharge_date": "2026-10-17",
+        "diagnosis": "Cataract",
+        "total_billed": 139250
+      },
+      "wall_s": 29.09
+    },
+    {
+      "claim_id": "CLM017",
+      "decision": "approve",
+      "gold_decision": "approve",
+      "payable": 131400,
+      "gold_payable": 131400,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Prakash Saxena",
+        "admission_date": "2026-10-31",
+        "discharge_date": "2026-11-03",
+        "diagnosis": "Fracture of radius",
+        "total_billed": 133450
+      },
+      "wall_s": 33.47
+    },
+    {
+      "claim_id": "CLM018",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 24000,
+      "gold_payable": 24000,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Lalitha Joshi",
+        "admission_date": "2026-11-19",
+        "discharge_date": "2026-11-20",
+        "diagnosis": "Cataract",
+        "total_billed": 110300
+      },
+      "wall_s": 28.8
+    },
+    {
+      "claim_id": "CLM019",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 33522,
+      "gold_payable": 33522,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Anita Joshi",
+        "admission_date": "2026-11-15",
+        "discharge_date": "2026-11-17",
+        "diagnosis": "Pneumonia",
+        "total_billed": 45150
+      },
+      "wall_s": 40.6
+    },
+    {
+      "claim_id": "CLM020",
+      "decision": "partial",
+      "gold_decision": "partial",
+      "payable": 35000,
+      "gold_payable": 35000,
+      "fraud_flags": [],
+      "fields": {
+        "patient_name": "Naveen Das",
+        "admission_date": "2026-11-02",
+        "discharge_date": "2026-11-03",
+        "diagnosis": "Cataract",
+        "total_billed": 97000
+      },
+      "wall_s": 30.25
+    }
+  ],
+  "change_request": {
+    "cases": 14,
+    "correct_before": 3,
+    "correct_after": 14,
+    "payable_error_before_inr": 44584,
+    "payable_error_after_inr": 0,
+    "rows": [
+      {
+        "id": "CR01",
+        "why": "Client's own example: Senior 20% + non-network 15%, capped at 30%",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 35000,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 40000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 35000,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR02",
+        "why": "Smart age co-pay 10% + non-network 15% = 25%",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 37500,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 45000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 37500,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR03",
+        "why": "Smart under 61: non-network 15% only",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 42500,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "approve",
+          "payable": 50000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 42500,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR04",
+        "why": "Same-date stay is day-care: a dear room no longer cuts the claim",
+        "kind": "rules",
+        "expected": {
+          "decision": "approve",
+          "payable": 29000,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 19333,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "approve",
+          "payable": 29000,
+          "claim_type": "daycare"
+        }
+      },
+      {
+        "id": "CR05",
+        "why": "Both rules: Senior day-care cataract, non-network. Sub-limit 30,000, then 30%",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 21000,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 24000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 21000,
+          "claim_type": "daycare"
+        }
+      },
+      {
+        "id": "CR06",
+        "why": "CR01 admitted one day before the cut-off keeps the old rules",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 40000,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 40000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 40000,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR07",
+        "why": "CR04 admitted one day before the cut-off keeps the old rules",
+        "kind": "rules",
+        "expected": {
+          "decision": "partial",
+          "payable": 19333,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 19333,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 19333,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR08",
+        "why": "Network not known: an officer decides, the claim is not guessed",
+        "kind": "rules",
+        "expected": {
+          "decision": "query",
+          "payable": 50000,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "approve",
+          "payable": 50000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "query",
+          "payable": 50000,
+          "claim_type": "inpatient"
+        }
+      },
+      {
+        "id": "CR09",
+        "why": "The summary says day-care although the dates differ; 5.1 still applies",
+        "kind": "rules",
+        "expected": {
+          "decision": "approve",
+          "payable": 30000,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "approve",
+          "payable": 30000,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "approve",
+          "payable": 30000,
+          "claim_type": "daycare"
+        }
+      },
+      {
+        "id": "CR10",
+        "why": "Waiting period still rejects a day-care cataract",
+        "kind": "rules",
+        "expected": {
+          "decision": "reject",
+          "payable": 0,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "reject",
+          "payable": 0,
+          "claim_type": "inpatient"
+        },
+        "after": {
+          "decision": "reject",
+          "payable": 0,
+          "claim_type": "daycare"
+        }
+      },
+      {
+        "id": "CRD1",
+        "why": "Day-care cataract at a non-network hospital, Senior: sub-limit then 30%",
+        "kind": "documents",
+        "expected": {
+          "decision": "partial",
+          "payable": 21000,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 24000,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Naveen Joshi",
+            "admission_date": "2027-01-05",
+            "discharge_date": "2027-01-06",
+            "diagnosis": "Cataract",
+            "total_billed": 61000
+          }
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 21000,
+          "claim_type": "daycare",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Naveen Joshi",
+            "admission_date": "2027-01-05",
+            "discharge_date": "2027-01-06",
+            "diagnosis": "Cataract",
+            "total_billed": 61000
+          }
+        }
+      },
+      {
+        "id": "CRD2",
+        "why": "Same-date dialysis in a room above the Family limit: nothing is cut",
+        "kind": "documents",
+        "expected": {
+          "decision": "approve",
+          "payable": 27000,
+          "claim_type": "daycare"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 23333,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Mohan Joshi",
+            "admission_date": "2027-01-08",
+            "discharge_date": "2027-01-08",
+            "diagnosis": "Chronic kidney disease",
+            "total_billed": 27000
+          }
+        },
+        "after": {
+          "decision": "approve",
+          "payable": 27000,
+          "claim_type": "daycare",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Mohan Joshi",
+            "admission_date": "2027-01-08",
+            "discharge_date": "2027-01-08",
+            "diagnosis": "Chronic kidney disease",
+            "total_billed": 27000
+          }
+        }
+      },
+      {
+        "id": "CRD3",
+        "why": "Inpatient, non-network, Smart aged 63: 10% + 15%",
+        "kind": "documents",
+        "expected": {
+          "decision": "partial",
+          "payable": 26250,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 31500,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Arvind Rao",
+            "admission_date": "2027-01-10",
+            "discharge_date": "2027-01-13",
+            "diagnosis": "Pneumonia",
+            "total_billed": 35000
+          }
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 26250,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Arvind Rao",
+            "admission_date": "2027-01-10",
+            "discharge_date": "2027-01-13",
+            "diagnosis": "Pneumonia",
+            "total_billed": 35000
+          }
+        }
+      },
+      {
+        "id": "CRD4",
+        "why": "Day-care paper, but admitted in 2026: old rules, room cut, no 15%",
+        "kind": "documents",
+        "expected": {
+          "decision": "partial",
+          "payable": 23333,
+          "claim_type": "inpatient"
+        },
+        "before": {
+          "decision": "partial",
+          "payable": 23333,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Mohan Joshi",
+            "admission_date": "2026-12-18",
+            "discharge_date": "2026-12-18",
+            "diagnosis": "Chronic kidney disease",
+            "total_billed": 27000
+          }
+        },
+        "after": {
+          "decision": "partial",
+          "payable": 23333,
+          "claim_type": "inpatient",
+          "fraud_flags": [],
+          "fields": {
+            "patient_name": "Mohan Joshi",
+            "admission_date": "2026-12-18",
+            "discharge_date": "2026-12-18",
+            "diagnosis": "Chronic kidney disease",
+            "total_billed": 27000
+          }
+        }
+      }
+    ]
+  }
+}

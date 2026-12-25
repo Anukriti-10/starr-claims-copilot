@@ -18,6 +18,7 @@ from app.config import settings
 from app.core import mock_core
 from app.db import SessionLocal, init_db
 from app.jobs import WorkerPool
+from app.rollout import requeue_outdated
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -29,6 +30,9 @@ async def lifespan(_: FastAPI):
     init_db()
     with SessionLocal() as s:
         seed_users(s)
+        again = requeue_outdated(s)
+        if again:
+            logging.getLogger("rollout").info("new rules: %s finished claims queued again: %s", len(again), again[:20])
     if os.getenv("START_WORKERS", "true").lower() == "true":
         pool.start()
     if os.getenv("SEED_DEMO", "false").lower() == "true":
@@ -38,7 +42,7 @@ async def lifespan(_: FastAPI):
     pool.stop()
 
 
-app = FastAPI(title="Starr Claims Copilot", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Starr Claims Copilot", version="1.1.0", lifespan=lifespan)
 app.include_router(eval_hook.router)
 app.include_router(claims.router)
 app.include_router(metrics.router)
@@ -48,7 +52,8 @@ if settings.core_mode == "mock":
 
 @app.get("/healthz")
 def health() -> dict:
-    return {"ok": True, "eval_hook": settings.eval_hook_enabled, "core_mode": settings.core_mode, "llm": settings.llm_provider}
+    return {"ok": True, "eval_hook": settings.eval_hook_enabled, "core_mode": settings.core_mode, "llm": settings.llm_provider,
+            "future_date_grace_days": settings.future_date_grace_days}
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")

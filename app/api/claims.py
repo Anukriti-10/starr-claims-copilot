@@ -11,9 +11,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, hospitals
 from app.auth import COOKIE, TTL_S, check_password, current_user, db, make_token
 from app.jobs import enqueue
+from app.config import settings
 from app.llm import assist, client as llm
 from app.models import AuditEvent, Claim, ClaimFile, LlmUsage, PageAsset, User
 from app.policy import catalog
@@ -32,7 +33,8 @@ def login(body: Login, response: Response, s: Session = Depends(db)) -> dict:
     if u is None or not check_password(body.password, u.password_hash):
         raise HTTPException(401, "wrong username or password")
     token = make_token(u.username)
-    response.set_cookie(COOKIE, token, httponly=True, samesite="lax", max_age=TTL_S, secure=False)
+    response.set_cookie(COOKIE, token, httponly=True, samesite="lax", max_age=TTL_S,
+                        secure=settings.public_base_url.startswith("https"))
     audit.record(s, u.username, "login", None, None)
     s.commit()
     return {"username": u.username, "name": u.name, "role": u.role, "token": token}
@@ -77,7 +79,8 @@ def queue(status: str | None = None, decision: str | None = None, review: str | 
         "fraud_flags": c.fraud_flags or [], "review_status": c.review_status, "final_decision": c.final_decision,
         "patient_name": ((c.result or {}).get("fields") or {}).get("patient_name"),
         "diagnosis": ((c.result or {}).get("fields") or {}).get("diagnosis"),
-        "plan": (c.detail or {}).get("plan_name"), "source": c.source,
+        "plan": (c.detail or {}).get("plan_name"), "source": c.source, "claim_type": c.claim_type,
+        "network": (c.detail or {}).get("network", c.network),
         "created_at": c.created_at.isoformat(), "ready_at": c.ready_at.isoformat() if c.ready_at else None,
     } for c in rows]}
 
@@ -98,7 +101,8 @@ def claim_view(claim_id: str, user: User = Depends(current_user), s: Session = D
         "error": c.error, "decision": c.decision, "payable_amount": c.payable_amount, "total_billed": c.total_billed,
         "fraud_flags": c.fraud_flags or [], "result": c.result, "detail": c.detail, "source": c.source,
         "review_status": c.review_status, "final_decision": c.final_decision, "final_payable": c.final_payable,
-        "reviewed_by": c.reviewed_by, "core_status": c.core_status, "network": c.network, "claim_type": c.claim_type,
+        "reviewed_by": c.reviewed_by, "core_status": c.core_status, "claim_type": c.claim_type,
+        "network": (c.detail or {}).get("network", c.network),
         "files": [{"position": f.position, "filename": f.filename} for f in files],
         "pages": [{"file_index": p.file_index, "page_index": p.page_index, "doc_type": p.doc_type, "width": p.width, "height": p.height} for p in pages],
         "audit": [{"ts": e.ts.isoformat(), "actor": e.actor, "action": e.action, "payload": e.payload, "hash": e.hash[:12]} for e in events],
@@ -150,11 +154,52 @@ def review(claim_id: str, body: Review, user: User = Depends(current_user), s: S
     return {"ok": True, "final_decision": c.final_decision, "final_payable": c.final_payable}
 
 
-@router.post("/claims/{claim_id}/reprocess")
-def reprocess(claim_id: str, user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
+def _open_claim(s: Session, claim_id: str) -> Claim:
+    """A claim whose answer may still change. After an officer has decided, it may already be in the core."""
     c = s.get(Claim, claim_id)
     if c is None:
         raise HTTPException(404, "unknown claim")
+    if c.review_status != "pending":
+        raise HTTPException(409, "an officer has already decided this claim; use an override instead")
+    return c
+
+
+class Network(BaseModel):
+    network: bool
+
+
+@router.post("/claims/{claim_id}/network")
+def set_network(claim_id: str, body: Network, user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
+    """CR-2: the officer says if the hospital is in the network. We remember it for that hospital and decide again."""
+    c = _open_claim(s, claim_id)
+    if c.status != "ready":
+        raise HTTPException(409, "claim is not ready yet")
+    before = (c.detail or {}).get("network")
+    hospital = (((c.detail or {}).get("fields") or {}).get("hospital") or {}).get("value")
+    c.network, c.status, c.stage, c.progress = body.network, "queued", "queued", 0
+    hospitals.remember(s, hospital, body.network, user.username)
+    enqueue(s, claim_id, "process", priority=1)
+    audit.record(s, user.username, "network_set", claim_id, {"from": before, "to": body.network, "hospital": hospital})
+    s.commit()
+    return {"ok": True}
+
+
+@router.post("/claims/{claim_id}/push")
+def push_again(claim_id: str, user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
+    """Send a decision again after the core was down. Same RequestId, so it cannot be booked twice."""
+    c = s.get(Claim, claim_id)
+    if c is None or c.final_decision not in ("approve", "partial", "reject") or c.core_status not in ("failed", "mismatch"):
+        raise HTTPException(409, "there is no failed push to send again")
+    c.core_status = "queued"
+    enqueue(s, claim_id, "core_push", {"by": user.username}, priority=2)
+    audit.record(s, user.username, "core_push_retry", claim_id, None)
+    s.commit()
+    return {"ok": True}
+
+
+@router.post("/claims/{claim_id}/reprocess")
+def reprocess(claim_id: str, user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
+    c = _open_claim(s, claim_id)
     c.status, c.stage, c.progress = "queued", "queued", 0
     enqueue(s, claim_id, "process", priority=1)
     audit.record(s, user.username, "reprocess_requested", claim_id, None)
@@ -163,18 +208,20 @@ def reprocess(claim_id: str, user: User = Depends(current_user), s: Session = De
 
 
 @router.post("/claims")
-async def upload(policy_number: str = Form(...), network: bool = Form(True), files: list[UploadFile] = File(...),
+async def upload(policy_number: str = Form(...), network: str = Form("unknown", pattern="^(true|false|unknown)$"),
+                 files: list[UploadFile] = File(...),
                  user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
     if not re.fullmatch(r"[A-Z]{3}\d{7}", policy_number.strip().upper()):
         raise HTTPException(422, "policy number looks wrong (expected e.g. STH2400074)")
     claim_id = "UP" + datetime.now(timezone.utc).strftime("%y%m%d") + secrets.token_hex(3).upper()
-    c = Claim(id=claim_id, policy_number=policy_number.strip().upper(), network=network, source="upload")
+    c = Claim(id=claim_id, policy_number=policy_number.strip().upper(), source="upload",
+              network={"true": True, "false": False}.get(network))
     s.add(c)
     s.flush()
     for i, f in enumerate(files):
         data = await f.read()
-        if len(data) > 25 * 1024 * 1024:
-            raise HTTPException(413, f"{f.filename} is larger than 25 MB")
+        if len(data) > settings.max_file_mb * 1024 * 1024:
+            raise HTTPException(413, f"{f.filename} is larger than {settings.max_file_mb} MB")
         s.add(ClaimFile(claim_id=claim_id, position=i, filename=f.filename or f"file{i}", content=data,
                         size=len(data), sha256=hashlib.sha256(data).hexdigest()))
     enqueue(s, claim_id, "process", priority=1)

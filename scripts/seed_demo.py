@@ -43,7 +43,8 @@ def seed(directory: Path, limit: int | None = None) -> int:
         for row in index:
             if s.get(Claim, row["claim_id"]):
                 continue
-            s.add(Claim(id=row["claim_id"], policy_number=row["policy_number"], network=True, source="seed"))
+            # the pack does not say if a hospital is in the network, so neither do we (it only matters from 2027)
+            s.add(Claim(id=row["claim_id"], policy_number=row["policy_number"], network=None, source="seed"))
             s.flush()
             for i, name in enumerate(row["files"]):
                 data = (directory / "claims" / row["claim_id"] / name).read_bytes()

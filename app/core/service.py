@@ -25,8 +25,9 @@ def client() -> CoreClient:
             if settings.core_mode == "mock":
                 from fastapi.testclient import TestClient  # in-process call into our own mock router
                 from app.main import app
+                from .mock_core import MOCK_PASSWORD
                 tc = TestClient(app)
-                _client = CoreClient(url="http://testserver/mock-core/", username="sandbox", password="starr-sandbox",
+                _client = CoreClient(url="http://testserver/mock-core/", username="sandbox", password=MOCK_PASSWORD,
                                      transport=_TestTransport(tc))
             else:
                 _client = CoreClient()

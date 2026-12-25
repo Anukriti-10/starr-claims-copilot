@@ -1,11 +1,11 @@
 """Adapter for Starr's legacy SOAP core (M6).
 
-Behaviour the brief warns about, and how we handle it:
-  * slow (2-6 s)        → 15 s timeout, calls never block the officer UI (they run in jobs)
-  * sessions expire     → one cached token; on a session fault, log in again and retry once
-  * flaky               → retry timeouts and 5xx with exponential backoff + jitter
-  * double submission   → every decision carries an idempotency key; the outbox stores it,
-                          and before re-sending we ask the core for the claim's status
+What the core does, and how we handle it:
+  * slow (2-6 s)        → 15 s timeout; calls run in background jobs, never in the officer's request
+  * sessions expire     → (5 minutes or 25 calls) one cached token; on a session fault, log in and retry once
+  * flaky               → timeouts, 5xx and SYSTEM_BUSY are retried with exponential backoff + jitter
+  * double submission   → every decision carries a RequestId saved in our outbox before the first send;
+                          a retry sends the same id and the core returns the first result
 """
 from __future__ import annotations
 
@@ -143,4 +143,6 @@ class CoreClient:
 
     def claim_status(self, claim_id: str) -> dict:
         r = self._call("status", {"claim_id": claim_id})
-        return {"status": r.get("claim_status"), "reference": r.get("reference")}
+        amount = (r.get("payable_amount") or "").replace(",", "")
+        return {"status": r.get("claim_status"), "reference": r.get("reference"),
+                "payable_amount": round(float(amount)) if amount.replace(".", "", 1).isdigit() else None}

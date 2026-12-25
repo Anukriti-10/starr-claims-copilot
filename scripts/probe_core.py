@@ -1,8 +1,8 @@
-"""Day-1 tool: discover the real SOAP contract and check our adapter against it.
+"""Check our SOAP adapter against the real core. Read-only: it logs in and looks up one member.
 
-    python -m scripts.probe_core
-Prints the WSDL operations, then tries Login and a member lookup with the names in
-app/core/contract.py. If a call faults, edit contract.py to the names the WSDL shows.
+    python -m scripts.probe_core        # needs CORE_PASSWORD in .env or the environment
+Prints the service's operation list, then tries Login and a member lookup with the names in
+app/core/contract.py. If a call faults, edit contract.py to match what the service prints.
 """
 import os
 import re
@@ -11,10 +11,12 @@ import sys
 import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.core import contract as C  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.core.soap_client import CoreClient, build_envelope  # noqa: E402
 
-URL = os.getenv("CORE_URL", "https://d1zpa9eaxy19y4.cloudfront.net/core")
+URL = settings.core_url
+if not settings.core_password:
+    sys.exit("Set CORE_PASSWORD first (it is in the assignment brief).")
 
 for suffix in ("?wsdl", "?WSDL", "wsdl", ""):
     try:
@@ -31,7 +33,7 @@ for suffix in ("?wsdl", "?WSDL", "wsdl", ""):
         break
 
 print("\n=== Login envelope we send:\n", build_envelope("login", {"username": "sandbox", "password": "***"}))
-c = CoreClient(url=URL, username=os.getenv("CORE_USERNAME", "sandbox"), password=os.getenv("CORE_PASSWORD", "starr-sandbox"), max_attempts=1)
+c = CoreClient(max_attempts=2)
 try:
     print("\nMember STH2400074:", c.get_member(os.getenv("PROBE_POLICY", "STH2400074")))
     print("Our contract works against the real core.")

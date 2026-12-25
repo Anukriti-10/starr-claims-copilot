@@ -17,8 +17,8 @@ class Claim(Base):
     __tablename__ = "claims"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)          # claim_id
     policy_number: Mapped[str | None] = mapped_column(String(32), index=True)
-    network: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    claim_type: Mapped[str] = mapped_column(String(32), default="inpatient")
+    network: Mapped[bool | None] = mapped_column(Boolean, nullable=True)       # as stated; None = nobody said
+    claim_type: Mapped[str] = mapped_column(String(32), default="inpatient")   # inpatient | daycare, set by the pipeline
     source: Mapped[str] = mapped_column(String(16), default="upload")       # eval | upload | seed
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)  # queued|processing|ready|failed
     stage: Mapped[str] = mapped_column(String(32), default="queued")
@@ -97,6 +97,16 @@ class BillFingerprint(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Hospital(Base):
+    """Network status somebody stated for a hospital: used when a claim arrives without one (CR-2)."""
+    __tablename__ = "hospitals"
+    name_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    network: Mapped[bool] = mapped_column(Boolean)
+    source: Mapped[str] = mapped_column(String(64))                        # 'claim' or the officer who set it
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
 class AuditEvent(Base):
     """Append-only, hash-chained log of every automated and human decision (G2)."""
     __tablename__ = "audit_events"
@@ -117,7 +127,7 @@ class CoreOutbox(Base):
     claim_id: Mapped[str] = mapped_column(String(64), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(64), unique=True)
     payload: Mapped[dict] = mapped_column(JSON)
-    status: Mapped[str] = mapped_column(String(16), default="pending")    # pending|sent|confirmed|failed
+    status: Mapped[str] = mapped_column(String(16), default="pending")    # pending|sent|confirmed|mismatch|failed
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     core_reference: Mapped[str | None] = mapped_column(String(128))
     last_error: Mapped[str | None] = mapped_column(Text)

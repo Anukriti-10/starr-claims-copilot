@@ -13,14 +13,15 @@ import time
 from dataclasses import asdict
 from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, and_, or_
 
-from app import audit
+from app import audit, hospitals
 from app.adjudication.engine import adjudicate
 from app.adjudication.facts import build_facts
 from app.core.service import member_for
 from app.db import session_scope
-from app.fraud.signals import detect, flag_names
+from app.config import settings
+from app.fraud.signals import detect, flag_names, future_dates, same_bill
 from app.ingestion.extract import extract_file, needs_vision
 from app.ingestion.fetch import download
 from app.ingestion.reconcile import reconcile
@@ -32,7 +33,15 @@ from app.models import BillFingerprint, Claim, ClaimFile, LlmUsage, PageAsset, n
 from app.policy import catalog
 
 log = logging.getLogger("pipeline")
-HARD_BLOCKERS = ("plan_unknown", "sum_insured_unknown")
+# what the engine could not settle alone → the sentence the officer sees; any of these means "query"
+HARD_BLOCKERS = {
+    "plan_unknown": "The member's plan could not be found.",
+    "sum_insured_unknown": "The sum insured could not be found.",
+    "network_unknown": "Set whether the hospital is in Starr's network: a non-network hospital carries a 15% co-pay (CR-2).",
+    "rules_date_unknown": "The admission date could not be read, so the policy year is not certain.",
+    "possible_exclusion": "The treatment may be excluded under clause 5.2. An officer must confirm.",
+    "no_final_bill": "There is no final bill on the claim.",
+}
 
 
 def _stage(claim_id: str, stage: str, progress: int) -> None:
@@ -48,6 +57,18 @@ def _usage(s, claim_id: str, step: str, usage: dict | None) -> float:
     return usage["cost_inr"]
 
 
+def _other_bills(s, claim_id: str, earlier: bool) -> list[dict]:
+    """Bills on claims received before (or after) this one. The first claim with a bill is the original."""
+    received = s.get(Claim, claim_id).created_at
+    if earlier:
+        order = or_(Claim.created_at < received, and_(Claim.created_at == received, Claim.id < claim_id))
+    else:
+        order = or_(Claim.created_at > received, and_(Claim.created_at == received, Claim.id > claim_id))
+    rows = s.execute(select(BillFingerprint, Claim.result).join(Claim, Claim.id == BillFingerprint.claim_id).where(order))
+    return [{"claim_id": b.claim_id, "bill_no": b.bill_no, "hospital": b.hospital, "items_total": b.items_total, "dhash": b.dhash,
+             "admission_date": ((res or {}).get("fields") or {}).get("admission_date")} for b, res in rows]
+
+
 @handler("process")
 def process_claim(claim_id: str, payload: dict | None = None) -> None:
     t_all = time.perf_counter()
@@ -55,7 +76,7 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
     with session_scope() as s:
         c = s.get(Claim, claim_id)
         c.status, c.stage, c.progress, c.started_at, c.error = "processing", "downloading", 5, now(), None
-        policy_number, network, claim_type = c.policy_number, c.network, c.claim_type
+        policy_number, network, source = c.policy_number, c.network, c.source
 
     # 1. download
     t = time.perf_counter()
@@ -101,6 +122,19 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
     view = reconcile([(p.extraction, p.dhash) for p in extracted])
     timings["reconcile_s"] = round(time.perf_counter() - t, 3)
 
+    # network status (CR-2): as stated on the claim, else what we know about this hospital, else unknown
+    network_source = "stated on the claim" if network is not None else "unknown"
+    try:
+        with session_scope() as s:
+            if network is None:
+                known = hospitals.find(s, view.value("hospital"))
+                if known:
+                    network, network_source = known.network, f"known for {known.name}"
+            elif source in ("eval", "upload"):
+                hospitals.remember(s, view.value("hospital"), network, "claim")
+    except Exception as exc:      # the list is a convenience: two workers adding one hospital must not fail a claim
+        log.warning("hospital list: %s", exc)
+
     # 4. member record from the core system (fallback: ID card)
     _stage(claim_id, "core_lookup", 75)
     t = time.perf_counter()
@@ -109,21 +143,36 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
     member, member_source, core_error = member_for(policy_number or view.value("policy_number"), id_card)
     timings["core_s"] = round(time.perf_counter() - t, 3)
 
-    # 5. fraud signals (compare with bills already seen on other claims)
+    # 5. fraud signals (compare with bills on claims received before this one)
     _stage(claim_id, "fraud_checks", 85)
     t = time.perf_counter()
     with session_scope() as s:
-        prior = [{"claim_id": b.claim_id, "bill_no": b.bill_no, "hospital": b.hospital, "items_total": b.items_total, "dhash": b.dhash}
-                 for b in s.execute(select(BillFingerprint).where(BillFingerprint.claim_id != claim_id)).scalars()]
+        prior = _other_bills(s, claim_id, earlier=True)
     flags = detect(view, today=date.today(), prior_bills=prior,
-                   member=member if member_source in ("core", "cache") else None)
+                   member=member if member_source in ("core", "cache") else None,
+                   future_grace_days=settings.future_date_grace_days)
     timings["fraud_s"] = round(time.perf_counter() - t, 3)
 
     # 6. adjudicate (deterministic)
     _stage(claim_id, "adjudicating", 92)
     t = time.perf_counter()
-    facts = build_facts(view, member, network=network, claim_type=claim_type)
+    discharge_text = "\n".join(p.extraction.text for p in extracted if p.extraction.doc_type == "discharge")
+    facts = build_facts(view, member, network=network, discharge_text=discharge_text)
+    interpretation = None
+    if llm.enabled() and facts.plan:
+        # M3: the model reads the clause wording for what the tables could not decide; citations are verified
+        try:
+            from app.adjudication.categorize import categorize
+            from app.llm import clauses
+            unknown = [ln.description for ln in facts.lines if categorize(ln.description)[0] == "unknown"]
+            interpretation, usage = clauses.interpret(facts.plan, facts.diagnosis, facts.procedure, unknown)
+            facts.interpretation = interpretation
+            with session_scope() as s:
+                cost += _usage(s, claim_id, "clause_interpretation", usage)
+        except Exception as exc:  # the rules still decide on their own
+            log.warning("clause interpretation failed for %s: %s", claim_id, exc)
     adj = adjudicate(facts)
+    adj.notes += future_dates(view, today=date.today())
     suggestions = {}
     if llm.enabled():
         for b in adj.blockers:
@@ -137,17 +186,24 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
                     log.warning("category suggestion failed: %s", exc)
     timings["adjudicate_s"] = round(time.perf_counter() - t, 3)
 
-    reasons = [f["detail"] for f in flags]
-    hard = [b for b in adj.blockers if b.startswith(HARD_BLOCKERS)]
+    hard = [b for b in adj.blockers if b in HARD_BLOCKERS]
     if "bill" in view.missing_documents:
         hard.append("no_final_bill")
     decision = "query" if (flags or hard) else adj.base_decision
-    if hard:
-        reasons += [f"Cannot decide automatically: {h.replace('_', ' ')}." for h in hard]
+    day_care = adj.claim_type == "daycare"
+    reasons = [f"Claim type: day-care, because {facts.claim_type_reason}." if day_care else "Claim type: inpatient."]
+    if adj.base_decision == "reject" and adj.steps:
+        reasons.append(adj.steps[-1].explanation)
+    elif day_care:
+        reasons.append("Room rent limit not applied to a day-care claim (CR-1).")
+    if "CR-2" in adj.clauses_applied:
+        reasons.append("Non-network hospital: 15% co-pay added, 30% at most in total (CR-2).")
+    reasons += [f["detail"] for f in flags] + [HARD_BLOCKERS[h] for h in hard]
     fields = {"patient_name": view.value("patient_name"), "admission_date": view.value("admission_date"),
               "discharge_date": view.value("discharge_date"), "diagnosis": view.value("diagnosis"),
               "total_billed": adj.total_billed}
-    result = {"decision": decision, "payable_amount": adj.payable, "fields": fields, "fraud_flags": flag_names(flags)}
+    result = {"decision": decision, "payable_amount": adj.payable, "fields": fields, "fraud_flags": flag_names(flags),
+              "claim_type": adj.claim_type}
     timings["total_s"] = round(time.perf_counter() - t_all, 3)
     detail = {
         "fields": {k: (asdict(v) if v else None) for k, v in view.fields.items()},
@@ -161,9 +217,11 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
                    "timings": p.timings} for p in extracted],
         "member": member, "member_source": member_source, "core_error": core_error,
         "plan": facts.plan, "plan_name": catalog.plan(facts.plan)["name"] if facts.plan else None,
-        "age_at_admission": facts.age_at_admission, "network": network, "claim_type": claim_type,
+        "age_at_admission": facts.age_at_admission, "network": network, "network_source": network_source,
+        "claim_type": adj.claim_type, "rules_version": adj.rules_version,
         "adjudication": adj.to_dict(), "fraud": flags, "reasons": reasons, "hard_blockers": hard,
         "category_suggestions": suggestions, "timings": timings, "vision_pages": vision_pages,
+        "interpretation": interpretation,
         "citations": {cl: catalog.citation(facts.plan, cl) for cl in adj.clauses_applied + (["7.4"] if flags else [])} if facts.plan else {},
     }
 
@@ -172,21 +230,24 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
         c.status, c.stage, c.progress, c.ready_at = "ready", "ready", 100, now()
         c.decision, c.payable_amount, c.total_billed = decision, adj.payable, adj.total_billed
         c.fraud_flags, c.result, c.detail, c.cost_inr = flag_names(flags), result, detail, round(cost, 4)
+        c.claim_type = adj.claim_type
         c.review_status, c.final_decision, c.final_payable = "pending", None, None
         s.execute(delete(BillFingerprint).where(BillFingerprint.claim_id == claim_id))
         for b in view.bills:
             s.add(BillFingerprint(claim_id=claim_id, bill_no=b["bill_no"], hospital=b["hospital"],
                                   items_total=b["items_total"], dhash=b.get("dhash")))
+        # Two workers can finish out of order: a copy that was ready before this original is looked at again.
+        for other in _other_bills(s, claim_id, earlier=False):
+            twin = s.get(Claim, other["claim_id"])
+            if (twin.status == "ready" and twin.review_status == "pending" and "duplicate_bill" not in (twin.fraud_flags or [])
+                    and any(same_bill(b, other) for b in view.bills)):
+                enqueue(s, twin.id, "process", priority=1)
         audit.record(s, "system", "auto_decision", claim_id, {
             "decision": decision, "payable_amount": adj.payable, "fraud_flags": flag_names(flags),
-            "clauses": adj.clauses_applied, "member_source": member_source, "engine": "rules-v1"})
-        if settings_auto_push() and decision == "approve":
+            "clauses": adj.clauses_applied, "member_source": member_source, "engine": "rules-v2",
+            "rules_version": adj.rules_version, "claim_type": adj.claim_type, "network": network})
+        if settings.core_auto_push and decision == "approve":
             enqueue(s, claim_id, "core_push", {"by": "system"}, priority=3)
-
-
-def settings_auto_push() -> bool:
-    from app.config import settings
-    return settings.core_auto_push
 
 
 @handler("process:failed")
@@ -200,7 +261,8 @@ def process_failed(claim_id: str, payload: dict | None) -> None:
 
 @handler("core_push")
 def core_push(claim_id: str, payload: dict | None = None) -> None:
-    """Push the final decision to the core, exactly once (idempotency key + status check)."""
+    """Push the final decision to the core, booked once: the RequestId is saved before the first send, so
+    every retry repeats it and the core returns its first answer."""
     from app.core.service import client
     from app.models import CoreOutbox
     with session_scope() as s:
@@ -229,16 +291,39 @@ def core_push(claim_id: str, payload: dict | None = None) -> None:
         enqueue(s, claim_id, "core_reconcile", {"key": key}, delay_s=20, priority=4)
 
 
+@handler("core_push:failed")
+@handler("core_reconcile:failed")
+def core_gave_up(claim_id: str, payload: dict | None = None) -> None:
+    """All attempts used up. Say so on the claim, so an officer can send it again (same RequestId)."""
+    from app.models import CoreOutbox
+    with session_scope() as s:
+        c = s.get(Claim, claim_id)
+        ob = s.execute(select(CoreOutbox).where(CoreOutbox.claim_id == claim_id).order_by(CoreOutbox.id.desc()).limit(1)).scalar_one_or_none()
+        if ob and ob.status != "confirmed":
+            ob.status, ob.last_error = "failed", (payload or {}).get("error")
+        if c:
+            c.core_status = "failed"
+            audit.record(s, "system", "core_push_failed", claim_id, {"error": (payload or {}).get("error")})
+
+
 @handler("core_reconcile")
 def core_reconcile(claim_id: str, payload: dict | None = None) -> None:
-    """Ask the core what it holds for this claim and record it; mismatches show in the workbench."""
+    """Ask the core what it holds and compare it with what we sent.
+
+    The core answers PENDING for a claim it has never seen, so a status alone proves nothing:
+    only a reference number does. Without one the job is retried."""
     from app.core.service import client
     from app.models import CoreOutbox
     res = client().claim_status(claim_id)
+    if not res.get("reference"):
+        raise RuntimeError(f"the core has no decision for {claim_id} yet (status {res.get('status')})")
     with session_scope() as s:
         c = s.get(Claim, claim_id)
-        c.core_status = res.get("status") or "unknown"
         ob = s.execute(select(CoreOutbox).where(CoreOutbox.idempotency_key == (payload or {}).get("key"))).scalar_one_or_none()
-        if ob and res.get("status") and res["status"] != "NotFound":
-            ob.status = "confirmed"
-        audit.record(s, "system", "core_reconcile", claim_id, res)
+        sent = (ob.payload or {}).get("payable") if ob else None
+        same = res.get("payable_amount") is None or sent is None or res["payable_amount"] == sent
+        same = same and not (ob and ob.core_reference and ob.core_reference != res["reference"])
+        if ob:
+            ob.status = "confirmed" if same else "mismatch"
+        c.core_status = (res.get("status") or "received") if same else "mismatch"
+        audit.record(s, "system", "core_reconcile", claim_id, res | {"matches_what_we_sent": same})

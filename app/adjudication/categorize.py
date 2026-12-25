@@ -11,7 +11,7 @@ import re
 
 CATEGORIES = {
     # category: synonyms (lower case)
-    "room_rent": ["room rent", "room charges", "bed charges", "icu charges", "icu rent", "ward charges", "room"],
+    "room_rent": ["room rent", "room charges", "bed charges", "icu charges", "icu rent", "ward charges", "day care bed charges", "room"],
     "nursing": ["nursing charges", "nursing"],
     "doctor_visit": ["doctor visit charges", "doctor visit", "consultation", "physician fees", "visit charges"],
     "surgeon": ["surgeon fees", "surgeon", "surgery charges", "surgical fees"],
@@ -21,6 +21,7 @@ CATEGORIES = {
     "implants": ["implants", "implant", "iol", "intraocular lens", "stent", "plate and screws"],
     "consumables": ["consumables", "medical consumables"],
     "diagnostics": ["diagnostics", "investigations", "laboratory", "lab charges", "radiology", "x-ray", "mri", "ct scan", "ultrasound"],
+    "procedure": ["procedure charges", "day care charges", "day-care charges", "dialysis", "chemotherapy", "lithotripsy", "endoscopy", "tonsillectomy"],
     # 5.1 non-payable items (exact policy wording first)
     "np_admission_kit": ["admission kit"],
     "np_toiletries": ["toiletries"],
@@ -35,7 +36,8 @@ NON_PAYABLE = {c for c in CATEGORIES if c.startswith("np_")}
 LABELS = {
     "room_rent": "Room rent", "nursing": "Nursing", "doctor_visit": "Doctor visits", "surgeon": "Surgeon fees",
     "anaesthetist": "Anaesthetist fees", "ot": "OT charges", "pharmacy": "Pharmacy", "implants": "Implants",
-    "consumables": "Consumables", "diagnostics": "Diagnostics", "unknown": "Needs review",
+    "consumables": "Consumables", "diagnostics": "Diagnostics", "procedure": "Procedure charges", "unknown": "Needs review",
+    "other_medical": "Other medical charge",
 }
 
 _PAIRS = sorted(((syn, cat) for cat, syns in CATEGORIES.items() for syn in syns), key=lambda p: -len(p[0]))

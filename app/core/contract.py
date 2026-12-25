@@ -1,9 +1,8 @@
 """The SOAP contract in ONE place.
 
-My sandbox could not reach the real core system, so these names are the
-best-guess contract. Run `python -m scripts.probe_core` against the sandbox,
-read the WSDL it prints, and edit only this file to match. The client, the
-mock and the tests all read from here.
+Checked against the live sandbox (`python -m scripts.probe_core` prints its operation list).
+The client, the mock and the tests all read the names from here, so if Starr changes the
+service this is the only file to edit.
 """
 NAMESPACE = "http://starrhealth.example/core/v1"
 SOAP_ACTION = "http://starrhealth.example/core/v1/{op}"
@@ -29,6 +28,7 @@ RESPONSE_ALIASES = {
     "policy_status": ["PolicyStatus", "Status"],
     "reference": ["ReferenceNumber", "Reference", "ClaimReference", "TransactionId", "Ref"],
     "claim_status": ["ClaimStatus", "Status"],
+    "payable_amount": ["PayableAmount"],
 }
 
 SESSION_FAULT_WORDS = ("session", "expired", "token", "unauthor", "login", "auth")

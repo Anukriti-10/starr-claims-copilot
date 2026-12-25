@@ -19,6 +19,7 @@ from typing import Any
 from PIL import Image
 
 from .bill_table import read_amount, read_table, repair_to_total
+from .digits import SURELY_ZERO, reread_rows
 from .ocr import Line, OcrPage, Word, ocr_image, ocr_numbers, parse_money
 
 
@@ -435,23 +436,48 @@ def _parse_bill_items(page: OcrPage, image: Image.Image, out: PageExtraction, fi
             break
     rows = [r for r in rows if not re.match(r"(?i)^\W*tota", r["description"] or "")]
 
-    if total:
-        out.fields["total"] = Field(total["amount"], total["conf"], Evidence(fi, pi, frac(total["bbox_px"]), total["raw"]))
     # if the items do not add up, check whether OCR noise explains the gap before calling it tampering
     if rows and total:
-        fixed = repair_to_total([r["amount"] for r in rows], [r["alternatives"] for r in rows], total["amount"],
-                                [r["conf"] for r in rows])
-        if fixed and fixed[1] != "none":
-            for r, a in zip(rows, fixed[0]):
-                if r["amount"] != a:
-                    r["amount"], r["conf"] = a, min(r["conf"], 0.8)
-            out.issues.append(f"ocr_repaired:{fixed[1]}")
+        _settle_amounts(rows, total, out)
+    if total:
+        out.fields["total"] = Field(total["amount"], total["conf"], Evidence(fi, pi, frac(total["bbox_px"]), total["raw"]))
     for r in rows:
         desc = _clean_desc(r["description"]) or "Unlabelled item"
         conf = r["conf"] if r["description"] else r["conf"] * 0.5
         out.line_items.append(LineItem(desc, r["amount"], round(conf, 3), Evidence(fi, pi, frac(r["bbox_px"]), f"{desc} {r['raw']}")))
     if not out.line_items:
         out.issues.append("line_items_not_found")
+
+
+def _settle_amounts(rows: list[dict], total: dict, out: PageExtraction) -> None:
+    """Items and total disagree: a misread digit, or a tampered bill? Evidence first, arithmetic second.
+    1. compare doubtful digits with the page's own zeros (digits.py), items and total alike;
+    2. the older repair: other OCR readings of a row, only where the passes disagreed.
+    Whatever is left is a real mismatch and the fraud check reports it."""
+    def adds_up(items, tot):
+        return abs(sum(items) - tot) < 0.5
+
+    def accept(items, tot, how):
+        for r, a in zip(rows, items):
+            if r["amount"] != a:
+                r["amount"], r["conf"] = a, min(r["conf"], 0.8)
+        if total["amount"] != tot:
+            total["amount"], total["conf"] = tot, min(total["conf"], 0.8)
+        out.issues.append(f"ocr_repaired:{how}")
+
+    amounts = [r["amount"] for r in rows]
+    if adds_up(amounts, total["amount"]):
+        return
+    seen = [(f"{r['amount']:,.2f}", r["glyphs"]) for r in rows] + [(f"{total['amount']:,.2f}", total["glyphs"])]
+    second = reread_rows(seen)
+    if second and adds_up(second[:-1], second[-1]):
+        return accept(second[:-1], second[-1], "zero_read_as_other_digit")
+    fixed = repair_to_total(amounts, [r["alternatives"] for r in rows], total["amount"], [r["conf"] for r in rows])
+    if fixed:
+        return accept(fixed[0], total["amount"], fixed[1])
+    sure = reread_rows(seen, SURELY_ZERO)
+    if sure and sure != amounts + [total["amount"]]:       # still a mismatch, but pay on the right amounts
+        accept(sure[:-1], sure[-1], "zero_read_as_other_digit_total_still_differs")
 
 
 def _pair_rows(label_rows, amounts):

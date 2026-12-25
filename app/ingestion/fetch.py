@@ -28,13 +28,18 @@ def _check_url(url: str) -> None:
             raise FetchError(f"refusing internal address for {u.hostname}")
 
 
+def _check_request(request: httpx.Request) -> None:
+    _check_url(str(request.url))      # runs for every redirect too, so a public URL cannot bounce us inside
+
+
 def download(url: str, attempts: int = 3) -> tuple[bytes, str]:
     _check_url(url)
     limit = settings.max_file_mb * 1024 * 1024
     last = None
     for i in range(attempts):
         try:
-            with httpx.stream("GET", url, timeout=30, follow_redirects=True) as r:
+            with httpx.Client(timeout=30, follow_redirects=True, event_hooks={"request": [_check_request]}) as http, \
+                    http.stream("GET", url) as r:
                 r.raise_for_status()
                 buf = bytearray()
                 for chunk in r.iter_bytes():

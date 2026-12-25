@@ -47,8 +47,12 @@ def read_page(ex: PageExtraction, jpeg: bytes) -> tuple[PageExtraction, dict | N
     total = ex.get("total")
     ocr_sum = sum(li.amount for li in ex.line_items)
     llm_sum = sum(float(i.get("amount") or 0) for i in items)
-    # replace OCR items only if OCR did not add up and the model's items do
-    if items and total is not None and abs(ocr_sum - total) > 0.5 and abs(llm_sum - total) <= 0.5:
+    # replace OCR items only if OCR did not add up and the model's items do,
+    # or if OCR found no items at all (a Hindi or handwritten bill) and the model's items match its total
+    if items and not ex.line_items and (total is None or abs(llm_sum - total) <= 0.5):
+        ex.line_items = [LineItem(str(i["description"]), float(i["amount"]), 0.75, ev, method="vision") for i in items]
+        ex.issues.append("line_items_from_vision")
+    elif items and total is not None and abs(ocr_sum - total) > 0.5 and abs(llm_sum - total) <= 0.5:
         ex.line_items = [LineItem(str(i["description"]), float(i["amount"]), 0.85, ev, method="vision") for i in items]
         ex.issues.append("line_items_from_vision")
     ex.engine = "tesseract+vision"

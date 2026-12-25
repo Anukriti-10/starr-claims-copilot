@@ -36,7 +36,8 @@ def name_similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, _name_key(a), _name_key(b)).ratio()
 
 
-def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dict | None = None) -> list[dict]:
+def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dict | None = None,
+           future_grace_days: int = 1) -> list[dict]:
     flags: list[dict] = []
 
     # ---- total_mismatch: printed total vs the items it is made of
@@ -65,7 +66,7 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
     for name in ("admission_date", "discharge_date"):
         for c in view.alternatives.get(name, []):
             d = _d(c.value)
-            if d and d > today + timedelta(days=1) and c.confidence >= 0.8:
+            if d and d > today + timedelta(days=max(1, future_grace_days)) and c.confidence >= 0.8:
                 flags.append({"flag": "impossible_dates", "clause": "7.4",
                               "detail": f"{name.replace('_', ' ').capitalize()} {d} is in the future on the {c.doc_type}.",
                               "evidence": [{"file_index": c.evidence['file_index'], "page_index": c.evidence['page_index']}]})
@@ -121,27 +122,31 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
         break
 
     # ---- duplicate_bill: the same bill already submitted under another claim
-    mine = [b for b in view.bills if b.get("bill_no")]
-    for b in mine:
+    for b in view.bills:
         for p in prior_bills:
-            same_no = p.get("bill_no") == b["bill_no"]
-            same_money = p.get("items_total") and abs(p["items_total"] - b["items_total"]) < 1
-            if same_no and (same_money or p.get("hospital") == b.get("hospital")):
+            how = same_bill(b, p)
+            if how:
                 flags.append({"flag": "duplicate_bill", "clause": "7.4",
-                              "detail": f"Bill {b['bill_no']} (₹{b['items_total']:,.0f}) was already submitted with claim {p['claim_id']}.",
+                              "detail": f"Bill {b['bill_no']} (₹{b['items_total']:,.0f}) was already submitted with claim {p['claim_id']}."
+                              if how == "number" else f"Bill image matches a bill submitted with claim {p['claim_id']} (number changed).",
                               "evidence": [{"file_index": b["file_index"], "page_index": b["page_index"]}],
                               "other_claim": p["claim_id"]})
                 break
-    for p in prior_bills:   # pixel-level duplicate even when the bill number was altered
-        for b in view.bills:
-            if p.get("dhash") and b.get("dhash") and p.get("bill_no") != b.get("bill_no"):
-                if hamming(p["dhash"], b["dhash"]) <= 6:
-                    flags.append({"flag": "duplicate_bill", "clause": "7.4",
-                                  "detail": f"Bill image matches a bill submitted with claim {p['claim_id']} (number changed).",
-                                  "evidence": [{"file_index": b["file_index"], "page_index": b["page_index"]}],
-                                  "other_claim": p["claim_id"]})
     # one entry per flag type for the API, details kept for the officer
     return flags
+
+
+def same_bill(a: dict, b: dict) -> str | None:
+    """Is this one bill sent twice? "number": same bill number. "picture": same paper, number altered."""
+    same_money = bool(a.get("items_total") and b.get("items_total")) and abs(a["items_total"] - b["items_total"]) < 1
+    if a.get("bill_no") and a["bill_no"] == b.get("bill_no"):
+        return "number" if same_money or a.get("hospital") == b.get("hospital") else None
+    # The picture alone is not enough. Clean bills on one template look alike, and a dialysis patient
+    # honestly sends the same amount from the same hospital every week.
+    same_stay = not a.get("admission_date") or not b.get("admission_date") or a["admission_date"] == b["admission_date"]
+    if same_money and same_stay and a.get("dhash") and b.get("dhash") and hamming(a["dhash"], b["dhash"]) <= 6:
+        return "picture"
+    return None
 
 
 def flag_names(flags: list[dict]) -> list[str]:
@@ -149,4 +154,14 @@ def flag_names(flags: list[dict]) -> list[str]:
     for f in flags:
         if f["flag"] not in out:
             out.append(f["flag"])
+    return out
+
+
+def future_dates(view: ClaimView, *, today: date) -> list[str]:
+    """Dates after today that the grace period let through: not a fraud flag, but the officer is told."""
+    out = []
+    for name in ("admission_date", "discharge_date"):
+        d = _d(view.value(name))
+        if d and d > today + timedelta(days=1):
+            out.append(f"{name.replace('_', ' ').capitalize()} {d} is later than today. Accepted within the configured grace period; check the original.")
     return out

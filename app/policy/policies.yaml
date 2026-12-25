@@ -84,6 +84,23 @@ plans:
       "4.3": "Cataract surgery is paid up to INR 30,000 per eye, inclusive of all charges, after other deductions."
       "6.1": "A co-payment of 20% applies to every admissible claim, after all other deductions and sub-limits."
 
+# Rules that change by date. The version is chosen from the claim's ADMISSION date, never from the
+# day we process it, so a 2026 claim still waiting in the queue keeps the 2026 rules.
+# To add the next policy year: append a version. Nothing else has to change.
+rule_versions:
+  - id: "2026"
+    effective_from: null                # everything admitted before the next version starts
+  - id: "2027"
+    effective_from: 2027-01-01          # change request M7
+    day_care: {clause: "CR-1"}          # no room-rent cap (4.1) or proportionate deduction (4.2)
+    non_network_co_pay: {percent: 15, clause: "CR-2"}
+    co_pay_cap_percent: 30              # age co-pay + non-network co-pay together
+    wording_file: change_request_2027.md
+    document_name: 2027 policy amendment
+    clauses:                            # exact client wording; " [...] " marks skipped text
+      "CR-1": "Treat a claim as day-care when the discharge summary says \"day care\" or \"day-care\", or the admission and discharge are on the same date. Room-rent capping and its proportionate deduction do not apply to day-care claims (there is no room stay). Non-payables (clause 5.1), waiting periods, the cataract sub-limit and co-pay still apply."
+      "CR-2": "A claim from a hospital outside Starr's network carries a 15% co-pay. [...] Apply it after all other deductions, on top of any age co-pay (Smart 10% at 61+, Senior 20%), and never above 30% co-pay in total."
+
 # Business settings that are NOT in the wording. Confirm each with Starr's claims head (see docs/M1).
 settings:
   # 'approve' when only non-payable items were removed and they are a small share of the bill;

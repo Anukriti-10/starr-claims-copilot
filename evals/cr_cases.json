@@ -1,0 +1,529 @@
+{
+ "note": "Our own cases for change request M7. 'before' is what the 2026 rules pay for the same facts; 'after' is worked out by hand from the client's wording.",
+ "rules": [
+  {
+   "id": "CR01",
+   "why": "Client's own example: Senior 20% + non-network 15%, capped at 30%",
+   "plan": "senior",
+   "age": 70,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-07",
+   "network": false,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Pharmacy",
+     50000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 40000
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 35000,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR02",
+   "why": "Smart age co-pay 10% + non-network 15% = 25%",
+   "plan": "smart",
+   "age": 65,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-07",
+   "network": false,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Pharmacy",
+     50000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 45000
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 37500,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR03",
+   "why": "Smart under 61: non-network 15% only",
+   "plan": "smart",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-07",
+   "network": false,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Pharmacy",
+     50000
+    ]
+   ],
+   "before": {
+    "decision": "approve",
+    "payable": 50000
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 42500,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR04",
+   "why": "Same-date stay is day-care: a dear room no longer cuts the claim",
+   "plan": "family",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-05",
+   "network": true,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": [
+    "normal",
+    9000,
+    1
+   ],
+   "items": [
+    [
+     "Room rent",
+     9000
+    ],
+    [
+     "Surgeon fees",
+     20000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 19333
+   },
+   "after": {
+    "decision": "approve",
+    "payable": 29000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "CR05",
+   "why": "Both rules: Senior day-care cataract, non-network. Sub-limit 30,000, then 30%",
+   "plan": "senior",
+   "age": 70,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-05",
+   "network": false,
+   "diagnosis": "Cataract",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Surgeon fees",
+     60000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 24000
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 21000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "CR06",
+   "why": "CR01 admitted one day before the cut-off keeps the old rules",
+   "plan": "senior",
+   "age": 70,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2026-12-31",
+   "discharge": "2027-01-02",
+   "network": false,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Pharmacy",
+     50000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 40000
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 40000,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR07",
+   "why": "CR04 admitted one day before the cut-off keeps the old rules",
+   "plan": "family",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2026-12-31",
+   "discharge": "2026-12-31",
+   "network": true,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": [
+    "normal",
+    9000,
+    1
+   ],
+   "items": [
+    [
+     "Room rent",
+     9000
+    ],
+    [
+     "Surgeon fees",
+     20000
+    ]
+   ],
+   "before": {
+    "decision": "partial",
+    "payable": 19333
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 19333,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR08",
+   "why": "Network not known: an officer decides, the claim is not guessed",
+   "plan": "family",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-07",
+   "network": null,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Pharmacy",
+     50000
+    ]
+   ],
+   "before": {
+    "decision": "approve",
+    "payable": 50000
+   },
+   "after": {
+    "decision": "query",
+    "payable": 50000,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "CR09",
+   "why": "The summary says day-care although the dates differ; 5.1 still applies",
+   "plan": "smart",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2020-01-01",
+   "admission": "2027-01-01",
+   "discharge": "2027-01-02",
+   "network": true,
+   "diagnosis": "Dengue fever",
+   "discharge_summary": "Admitted for a day-care procedure.",
+   "room": null,
+   "items": [
+    [
+     "Procedure charges",
+     30000
+    ],
+    [
+     "Gloves",
+     400
+    ]
+   ],
+   "before": {
+    "decision": "approve",
+    "payable": 30000
+   },
+   "after": {
+    "decision": "approve",
+    "payable": 30000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "CR10",
+   "why": "Waiting period still rejects a day-care cataract",
+   "plan": "smart",
+   "age": 40,
+   "sum_insured": 500000,
+   "first_policy_start": "2026-01-01",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-05",
+   "network": true,
+   "diagnosis": "Cataract",
+   "discharge_summary": "",
+   "room": null,
+   "items": [
+    [
+     "Surgeon fees",
+     30000
+    ]
+   ],
+   "before": {
+    "decision": "reject",
+    "payable": 0
+   },
+   "after": {
+    "decision": "reject",
+    "payable": 0,
+    "claim_type": "daycare"
+   }
+  }
+ ],
+ "documents": [
+  {
+   "claim_id": "CRD1",
+   "why": "Day-care cataract at a non-network hospital, Senior: sub-limit then 30%",
+   "policy_number": "STH2401702",
+   "plan": "Starr Senior Care",
+   "sum_insured": 300000,
+   "patient": {
+    "name": "Naveen Joshi",
+    "sex": "M",
+    "age": 75,
+    "dob": "1951-02-22"
+   },
+   "hospital": "Riverside Eye Clinic",
+   "bill_no": "RIV/2027/10411",
+   "admission": "2027-01-05",
+   "discharge": "2027-01-06",
+   "diagnosis": "Cataract (H25.9)",
+   "procedure": "Phacoemulsification with IOL",
+   "course": [
+    "Day care admission for cataract surgery.",
+    "Procedure done under local anaesthesia. Recovery uneventful."
+   ],
+   "room": null,
+   "items": [
+    [
+     "Surgeon fees",
+     25000
+    ],
+    [
+     "OT charges",
+     12000
+    ],
+    [
+     "Implants",
+     15000
+    ],
+    [
+     "Pharmacy",
+     5700
+    ],
+    [
+     "Consumables",
+     3000
+    ],
+    [
+     "Gloves",
+     300
+    ]
+   ],
+   "network": false,
+   "after": {
+    "decision": "partial",
+    "payable": 21000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "claim_id": "CRD2",
+   "why": "Same-date dialysis in a room above the Family limit: nothing is cut",
+   "policy_number": "STH2402479",
+   "plan": "Starr Family Floater",
+   "sum_insured": 500000,
+   "patient": {
+    "name": "Mohan Joshi",
+    "sex": "M",
+    "age": 36,
+    "dob": "1990-01-26"
+   },
+   "hospital": "Green Valley Hospital",
+   "bill_no": "GRV/2027/20522",
+   "admission": "2027-01-08",
+   "discharge": "2027-01-08",
+   "diagnosis": "Chronic kidney disease (N18.6)",
+   "procedure": "Haemodialysis",
+   "course": [
+    "Patient came for a planned session.",
+    "Haemodialysis done. Discharged in stable condition."
+   ],
+   "room": "Single room @ Rs 9,000/day x 1",
+   "items": [
+    [
+     "Room rent",
+     9000
+    ],
+    [
+     "Nursing charges",
+     800
+    ],
+    [
+     "Doctor visit charges",
+     1200
+    ],
+    [
+     "Procedure charges",
+     14000
+    ],
+    [
+     "Pharmacy",
+     2000
+    ]
+   ],
+   "network": true,
+   "after": {
+    "decision": "approve",
+    "payable": 27000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "claim_id": "CRD3",
+   "why": "Inpatient, non-network, Smart aged 63: 10% + 15%",
+   "policy_number": "STH2402812",
+   "plan": "Starr Smart Health",
+   "sum_insured": 300000,
+   "patient": {
+    "name": "Arvind Rao",
+    "sex": "M",
+    "age": 63,
+    "dob": "1963-12-25"
+   },
+   "hospital": "Hillside General Hospital",
+   "bill_no": "HIL/2027/30633",
+   "admission": "2027-01-10",
+   "discharge": "2027-01-13",
+   "diagnosis": "Pneumonia (J18.9)",
+   "procedure": "Conservative management",
+   "course": [
+    "Patient presented with fever and cough.",
+    "Treated with IV antibiotics. Discharged in stable condition."
+   ],
+   "room": "Twin room @ Rs 3,000/day x 3",
+   "items": [
+    [
+     "Room rent",
+     9000
+    ],
+    [
+     "Nursing charges",
+     2400
+    ],
+    [
+     "Doctor visit charges",
+     3600
+    ],
+    [
+     "Pharmacy",
+     15000
+    ],
+    [
+     "Diagnostics",
+     5000
+    ]
+   ],
+   "network": false,
+   "after": {
+    "decision": "partial",
+    "payable": 26250,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "claim_id": "CRD4",
+   "why": "Day-care paper, but admitted in 2026: old rules, room cut, no 15%",
+   "policy_number": "STH2402479",
+   "plan": "Starr Family Floater",
+   "sum_insured": 500000,
+   "patient": {
+    "name": "Mohan Joshi",
+    "sex": "M",
+    "age": 36,
+    "dob": "1990-01-26"
+   },
+   "hospital": "Green Valley Hospital",
+   "bill_no": "GRV/2026/40744",
+   "admission": "2026-12-18",
+   "discharge": "2026-12-18",
+   "diagnosis": "Chronic kidney disease (N18.6)",
+   "procedure": "Haemodialysis",
+   "course": [
+    "Day care admission for dialysis.",
+    "Haemodialysis done. Discharged in stable condition."
+   ],
+   "room": "Single room @ Rs 9,000/day x 1",
+   "items": [
+    [
+     "Room rent",
+     9000
+    ],
+    [
+     "Nursing charges",
+     800
+    ],
+    [
+     "Doctor visit charges",
+     1200
+    ],
+    [
+     "Procedure charges",
+     14000
+    ],
+    [
+     "Pharmacy",
+     2000
+    ]
+   ],
+   "network": false,
+   "after": {
+    "decision": "partial",
+    "payable": 23333,
+    "claim_type": "inpatient"
+   }
+  }
+ ]
+}

@@ -72,16 +72,17 @@ def run_one() -> bool:
     except Exception as exc:  # retry with backoff, then give up
         err = f"{type(exc).__name__}: {exc}"
         log.warning("job %s (%s %s) failed attempt %s: %s", job.id, job.kind, job.claim_id, job.attempts, err)
+        gave_up = job.attempts >= job.max_attempts
         with session_scope() as s:
-            if job.attempts >= job.max_attempts:
+            if gave_up:
                 s.execute(update(Job).where(Job.id == job.id).values(status="failed", last_error=err + "\n" + traceback.format_exc()[-2000:]))
-                on_fail = HANDLERS.get(job.kind + ":failed")
-                if on_fail:
-                    on_fail(job.claim_id, {"error": err})
             else:
                 backoff = min(300, 2 ** job.attempts * 5) + random.uniform(0, 3)
                 s.execute(update(Job).where(Job.id == job.id).values(status="queued", last_error=err,
                                                                    run_after=now() + timedelta(seconds=backoff)))
+        on_fail = HANDLERS.get(job.kind + ":failed") if gave_up else None
+        if on_fail:      # after the commit above: the handler writes in its own session and would wait on our lock
+            on_fail(job.claim_id, {**(job.payload or {}), "error": err})
     return True
 
 

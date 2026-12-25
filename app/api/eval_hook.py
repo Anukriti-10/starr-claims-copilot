@@ -3,7 +3,7 @@
 POST /api/eval/claims {"claim_id","policy_number","files":[url,...],"network":true}
   → {"status_url": ".../api/eval/claims/<claim_id>"}
 GET  status_url
-  → {"status": "queued|processing|ready|failed", "result": {...} | null}
+  → {"status": "queued|processing|ready|failed", "result": {..., "claim_type": "inpatient|daycare"} | null}
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from app.jobs import enqueue
 from app.models import Claim, ClaimFile
 
 router = APIRouter()
+RELEASE = "m7"       # part of the 'same request' check: after a release, sending a claim again uses the new rules
 
 
 class EvalClaim(BaseModel):
@@ -28,7 +29,6 @@ class EvalClaim(BaseModel):
     policy_number: str | None = None
     files: list[str] = Field(min_length=1, max_length=40)
     network: bool | None = None
-    claim_type: str | None = None
 
 
 def _require_enabled():
@@ -43,7 +43,7 @@ def _status_url(request: Request, claim_id: str) -> str:
 
 @router.post("/api/eval/claims", dependencies=[Depends(_require_enabled)])
 def submit(body: EvalClaim, request: Request, s: Session = Depends(db)) -> dict:
-    digest = hashlib.sha256(("|".join(body.files) + f"|{body.policy_number}|{body.network}").encode()).hexdigest()
+    digest = hashlib.sha256(("|".join(body.files) + f"|{body.policy_number}|{body.network}|{RELEASE}").encode()).hexdigest()
     c = s.get(Claim, body.claim_id)
     if c and c.files_digest == digest and c.status != "failed":
         return {"status_url": _status_url(request, body.claim_id)}     # same request again: idempotent
@@ -51,7 +51,6 @@ def submit(body: EvalClaim, request: Request, s: Session = Depends(db)) -> dict:
         c = Claim(id=body.claim_id)
         s.add(c)
     c.policy_number, c.network, c.source, c.files_digest = body.policy_number, body.network, "eval", digest
-    c.claim_type = body.claim_type or "inpatient"
     c.status, c.stage, c.progress, c.result, c.error = "queued", "queued", 0, None, None
     s.flush()
     s.execute(delete(ClaimFile).where(ClaimFile.claim_id == body.claim_id))
@@ -68,7 +67,8 @@ def status(claim_id: str, s: Session = Depends(db)) -> dict:
     c = s.get(Claim, claim_id)
     if c is None:
         raise HTTPException(404, "unknown claim")
-    out = {"status": c.status, "result": c.result if c.status == "ready" else None}
+    # claims finished before claim types existed were all handled as inpatient
+    out = {"status": c.status, "result": {"claim_type": "inpatient", **c.result} if c.status == "ready" and c.result else None}
     if c.status == "failed":
         out["error"] = (c.error or "")[:300]
     return out

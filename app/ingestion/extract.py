@@ -42,8 +42,8 @@ class ExtractedPage:
 def needs_vision(ex: PageExtraction) -> list[str]:
     """Reasons local OCR is not trusted for this page (empty list = fine)."""
     reasons = []
-    if ex.doc_type in ("unknown",):
-        reasons.append("unclassified")
+    if ex.doc_type in ("unknown", "other"):
+        reasons.append("unclassified")   # e.g. a Hindi or handwritten page local OCR could not place
     for name in REQUIRED.get(ex.doc_type, []):
         f = ex.fields.get(name)
         if f is None:

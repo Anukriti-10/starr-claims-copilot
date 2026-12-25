@@ -5,6 +5,10 @@ import os
 import secrets
 from dataclasses import dataclass, field
 
+from dotenv import load_dotenv
+
+load_dotenv()          # read .env when there is one; real environment variables always win
+
 
 def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
@@ -27,6 +31,9 @@ class Settings:
     core_timeout_s: float = field(default_factory=lambda: float(os.getenv("CORE_TIMEOUT_S", "15")))
     core_auto_push: bool = field(default_factory=lambda: _bool("CORE_AUTO_PUSH"))
     mock_core_latency: str = field(default_factory=lambda: os.getenv("MOCK_CORE_LATENCY", "0.05-0.2"))
+    # How many days after today a document date may be before it is flagged as impossible.
+    # Keep 1 in production. The demo uses more, because the client tests 2027 claims during December 2026.
+    future_date_grace_days: int = field(default_factory=lambda: int(os.getenv("FUTURE_DATE_GRACE_DAYS", "1")))
     # LLM (optional). provider: none | anthropic | gemini | openai
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "none"))
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", ""))
