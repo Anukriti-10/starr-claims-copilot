@@ -3,4 +3,6 @@ data
 .env
 __pycache__
 .pytest_cache
+.venv
+venv
 tests/fixtures

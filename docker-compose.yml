@@ -1,0 +1,26 @@
+# On-prem / single-VM install (bonus). Data stays on this machine's volume.
+#   cp .env.example .env   # then edit
+#   docker compose up -d --build
+# With DOMAIN set (e.g. a free your-name.duckdns.org pointing at the server), Caddy fetches an HTTPS certificate.
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/starr.db}
+    volumes:
+      - appdata:/app/data
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.8
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  appdata:
+  caddydata:
