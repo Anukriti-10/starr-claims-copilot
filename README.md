@@ -24,8 +24,8 @@ Reproduce with `python -m evals.run_evals`. Details and latency per step: [evals
 
 ## Live demo
 
-- App: TODO live link
-- Health check: TODO live link + `/healthz`
+- App: https://starr-claims-demo.duckdns.org
+- Health check: https://starr-claims-demo.duckdns.org/healthz
 
 | Role | Username | Password |
 |---|---|---|
@@ -126,7 +126,7 @@ It returns 404 unless `EVAL_HOOK_ENABLED=true`. Sending the same claim again ret
 | G1 | Reproducible evals | Done | `evals/` |
 | G2 | Audit trail of automated and human decisions | Done, hash-chained | `app/audit.py` |
 | Bonus | Officer chat on one claim's documents | Done; matches keywords without a model, full answers with one | `/api/claims/{id}/chat` |
-| Bonus | Docker Compose for on-premises | Written, not yet tried on a server | `docker-compose.yml` |
+| Bonus | Docker Compose for on-premises | Done — live on AWS EC2 Mumbai (`ap-south-1`) with Caddy HTTPS | `docker-compose.yml` |
 | Bonus | Handwritten Hindi | Partial: such pages go to the vision model when one is configured | `app/llm/assist.py` |
 
 More: [ARCHITECTURE.md](ARCHITECTURE.md) has the diagram, data model and trade-offs.
@@ -139,7 +139,8 @@ AI wrote most of this code. This log says which tool wrote what, and what I did 
 |---|---|---|---|
 | 21 Dec | Claude (claude.ai) | The first version of the whole system: ingestion, rules engine, fraud checks, SOAP adapter, queue, API, workbench, tests, evals and docs. I committed it in steps from 23 Dec | Reviewed structure; verified tests pass |
 | 23 Dec | Antigravity | Helped verify local setup, initialize the git repo, create `.venv`, and add the skeleton and ingestion commits | Verified `.gitignore` excludes `.env`/`.venv`, checked `git status` and secret scan, ran `python -m pytest -q` (7 passed) |
-| 24 Dec | TODO tool, if any | SOAP contract matched to the live sandbox | TODO |
-| 25 Dec | Claude | LLM clause interpretation with checked quotes (`app/llm/clauses.py`) and its tests | TODO |
-| 25 Dec | Claude Code | Audit of the repo; change request M7 (rules by date, day-care, non-network co-pay, rollout), its tests and evals; the fixes listed in the changelog; README, architecture and M1 updates; a study guide | TODO |
-| TODO | Antigravity | Applied the 1.1.0 update, ran tests and evals, deployed | TODO |
+| 24 Dec | Antigravity (assisted) | Guidance for matching SOAP contract to the live sandbox | Checked live WSDL myself, edited `contract.py`, `soap_client.py`, `config.py`, `.env.example`, and `probe_core.py`, ran `probe_core.py` on `STH2400074`, committed and pushed `2c3aa0a` |
+| 25 Dec | Claude | LLM clause interpretation with checked quotes (`app/llm/clauses.py`) and its tests | Pending walkthrough review |
+| 25 Dec | Claude Code | Repo audit; change request M7 (rules by date, day-care, non-network co-pay, rollout), tests, evals, fixes, and docs | Reviewed summary before applying |
+| 25 Dec | Antigravity | Applied the 1.1.0 patch, ran `pytest` (75 passed) and `evals.run_evals`, committed and pushed the 4 commits | Reviewed commit list, test output, and eval summary |
+| 27 Dec | Claude Code | AWS deployment steps | Deployed live on AWS EC2 Mumbai (`ap-south-1`) with Docker Compose, DuckDNS, and Caddy HTTPS myself |

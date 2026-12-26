@@ -2,7 +2,7 @@
 
 ## [1.1.0] — change request M7 for the 2027 policy year
 
-**Shipped to the live link:** TODO real date and time of the deploy (IST)
+**Shipped to the live link:** 27 Dec 2026, 2:45 am IST — https://starr-claims-demo.duckdns.org
 
 ### What changed
 
