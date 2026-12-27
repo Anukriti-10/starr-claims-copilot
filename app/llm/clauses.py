@@ -9,7 +9,8 @@ clause wording and answers from a closed list, quoting the words it relied on.
 An answer is accepted only if that quote appears word for word in the cited clause
 of the policy wording, so a citation can never be invented. The interpretation can
 only fill gaps the tables left; it never overrides them. The engine still does all
-the arithmetic.
+the arithmetic. If a reading changes the amount, the pipeline sends the claim to an
+officer and shows what our own tables give ("changed_by_model" in pipeline.py).
 """
 from __future__ import annotations
 
@@ -85,4 +86,35 @@ Use an np_ category only for items named in 5.1. Use other_medical for a medical
         elif line:
             out["rejected"].append({"what": f"line:{desc}", "answer": line, "why": "unknown line, bad category or unverified citation"})
     _cache[key] = (out, usage)
+    return out, usage
+
+
+# --------------------------------------------------------------------------- explaining a finished decision
+def _numbers(text: str) -> set[str]:
+    return {n.replace(",", "").removesuffix(".00") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+
+
+def explain(plan_key: str, steps: list[dict]) -> tuple[list[dict], dict | None]:
+    """The applied clauses in plain words, for the officer and the member. Runs after the engine has finished.
+
+    The model can explain the wording, but it never decides the money, and this code holds it to that:
+    an explanation is shown only if its quote is word for word in the clause, and every number in it is
+    already in the clause or in the engine's own result. Anything else is dropped and the clause itself is shown."""
+    asked: dict[str, str] = {}
+    for step in steps:
+        for clause in (step["clause"] or "").split(", "):
+            if step["applied"] and catalog.clause_text(plan_key, clause):
+                asked[clause] = f"{asked.get(clause, '')} {step['explanation']} {step['before']} {step['after']}".strip()
+    out = [{"clause": c, "text": catalog.clause_text(plan_key, c), "plain": None, "quote": None} for c in asked]
+    if not out or not client.enabled():
+        return out, None
+    prompt = "Explain each clause and what it did on this claim, in one or two short sentences of simple English.\n" + "\n".join(
+        f"[{c}] Clause: {catalog.clause_text(plan_key, c)}\n    On this claim: {result}" for c, result in asked.items())
+    data, usage = client.chat_json(SYSTEM + " Use only numbers that are given to you.", prompt + """
+Return JSON: {"points": [{"clause": "<id>", "plain": "<explanation>", "quote": "<exact words from the clause>"}]}""", max_tokens=900)
+    for point in (data or {}).get("points") or []:
+        clause, plain = str(point.get("clause", "")), str(point.get("plain") or "")
+        row = next((r for r in out if r["clause"] == clause), None)
+        if row and plain and verify(plan_key, clause, point.get("quote")) and _numbers(plain) <= _numbers(f"{row['text']} {asked[clause]} {clause}"):
+            row["plain"], row["quote"] = plain, point["quote"]
     return out, usage

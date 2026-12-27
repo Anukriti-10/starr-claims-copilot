@@ -28,6 +28,10 @@ class PageImage:
     preview: Image.Image # colour image shown to the officer
 
 
+class DamagedFile(Exception):
+    """The file cannot be opened, for example because the upload was cut off."""
+
+
 def sniff_kind(data: bytes, filename: str = "") -> str:
     """Decide PDF vs image from the bytes, not the file name (names lie)."""
     if data[:5] == b"%PDF-":
@@ -41,10 +45,13 @@ def sniff_kind(data: bytes, filename: str = "") -> str:
 
 
 def render_file(data: bytes, file_index: int, filename: str = "") -> list[PageImage]:
-    kind = sniff_kind(data, filename)
-    if kind == "pdf":
-        return _render_pdf(data, file_index)
-    return [_render_photo(data, file_index)]
+    try:
+        pages = _render_pdf(data, file_index) if sniff_kind(data, filename) == "pdf" else [_render_photo(data, file_index)]
+    except (pdfium.PdfiumError, OSError, SyntaxError) as exc:        # Pillow uses the last two for broken pictures
+        raise DamagedFile(f"{filename or 'file'} cannot be opened: {exc}") from exc
+    if not pages:
+        raise DamagedFile(f"{filename or 'file'} has no pages")
+    return pages
 
 
 def _render_pdf(data: bytes, file_index: int) -> list[PageImage]:

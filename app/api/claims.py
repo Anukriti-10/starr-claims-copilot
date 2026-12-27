@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import secrets
 from datetime import datetime, timezone
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -15,7 +17,7 @@ from app import audit, hospitals
 from app.auth import COOKIE, TTL_S, check_password, current_user, db, make_token
 from app.jobs import enqueue
 from app.config import settings
-from app.llm import assist, client as llm
+from app.llm import assist, clauses, client as llm
 from app.models import AuditEvent, Claim, ClaimFile, LlmUsage, PageAsset, User
 from app.policy import catalog
 
@@ -230,6 +232,29 @@ async def upload(policy_number: str = Form(...), network: str = Form("unknown", 
     return {"claim_id": claim_id}
 
 
+def _meter(s: Session, claim_id: str, step: str, usage: dict | None) -> None:
+    if usage:
+        s.add(LlmUsage(claim_id=claim_id, step=step, **{k: usage[k] for k in ("provider", "model", "input_tokens", "output_tokens", "cost_inr", "latency_s")}))
+
+
+@router.post("/claims/{claim_id}/explain")
+def explain(claim_id: str, user: User = Depends(current_user), s: Session = Depends(db)) -> dict:
+    """M3: the clauses that changed this claim, in plain words. The decision is already made; nothing here can change it."""
+    c = s.get(Claim, claim_id)
+    if c is None or c.status != "ready" or not (c.detail or {}).get("plan"):
+        raise HTTPException(409, "there is no finished decision to explain")
+    plan, steps = c.detail["plan"], c.detail["adjudication"]["steps"]
+    try:
+        points, usage = clauses.explain(plan, steps)
+    except Exception as exc:                 # the model is down or the daily limit is reached: show the wording itself
+        logging.getLogger("api").warning("explanation failed for %s: %s", claim_id, exc)
+        points, usage = [{"clause": k, "text": catalog.clause_text(plan, k), "plain": None, "quote": None}
+                         for k in dict.fromkeys(k for st in steps if st["applied"] for k in (st["clause"] or "").split(", ")) if catalog.clause_text(plan, k)], None
+    _meter(s, claim_id, "explain", usage)
+    s.commit()
+    return {"points": points, "mode": "llm" if usage else "wording"}
+
+
 class Question(BaseModel):
     question: str = Field(min_length=3, max_length=500)
 
@@ -242,12 +267,14 @@ def chat(claim_id: str, body: Question, user: User = Depends(current_user), s: S
     if not pages:
         raise HTTPException(404, "no documents for this claim")
     if llm.enabled():
-        data, usage = assist.answer_question(body.question, pages)
-        if usage:
-            s.add(LlmUsage(claim_id=claim_id, step="chat", **{k: usage[k] for k in ("provider", "model", "input_tokens", "output_tokens", "cost_inr", "latency_s")}))
-        audit.record(s, user.username, "chat", claim_id, {"question": body.question})
-        s.commit()
-        return {"answer": (data or {}).get("answer", "No answer."), "citations": (data or {}).get("citations", []), "mode": "llm"}
+        try:
+            data, usage = assist.answer_question(body.question, pages)
+            _meter(s, claim_id, "chat", usage)
+            audit.record(s, user.username, "chat", claim_id, {"question": body.question})
+            s.commit()
+            return {"answer": (data or {}).get("answer", "No answer."), "citations": (data or {}).get("citations", []), "mode": "llm"}
+        except (httpx.HTTPError, RuntimeError) as exc:     # model down, or the daily limit: use the keyword search below
+            logging.getLogger("api").warning("chat failed for %s: %s", claim_id, exc)
     # without an LLM: return the lines that best match the question words, with their page
     words = {w for w in re.findall(r"[a-z]{3,}", body.question.lower())} - {"what", "the", "was", "which", "how", "does", "this", "that", "for", "and"}
     hits = []

@@ -20,8 +20,10 @@ VISION_PROMPT = """Read this page and return:
 
 
 def read_page(ex: PageExtraction, jpeg: bytes) -> tuple[PageExtraction, dict | None]:
-    """Fill gaps in a page that local OCR could not read well. OCR values with high
-    confidence are kept; the model only fills missing or low-confidence fields."""
+    """Fill gaps in a page that local OCR could not read well. OCR values with high confidence are
+    kept; the model only fills missing or low-confidence fields. Bill amounts we did read are never
+    replaced: if they do not add up, that is a sign for an officer and not a mistake to tidy away.
+    Whatever is filled in here is marked "vision", and read_by_model() sends the claim to an officer."""
     data, usage = client.chat_json(VISION_SYSTEM, VISION_PROMPT, [jpeg])
     if not data:
         return ex, usage
@@ -37,7 +39,8 @@ def read_page(ex: PageExtraction, jpeg: bytes) -> tuple[PageExtraction, dict | N
         v = f.get(src)
         cur = ex.fields.get(dst)
         if v not in (None, "") and (cur is None or cur.confidence < 0.6):
-            ex.fields[dst] = Field(v, 0.85, ev, "vision")
+            in_hindi = ex.language == "hi" and dst in ("patient_name", "member_name")
+            ex.fields[dst] = Field(v, 0.8 if in_hindi else 0.85, ev, "ocr-hindi" if in_hindi else "vision")
     if f.get("diagnosis") and ("diagnosis" not in ex.fields or ex.fields["diagnosis"].confidence < 0.6):
         ex.fields["diagnosis"] = Field({"name": f["diagnosis"], "icd10": None}, 0.85, ev, "vision")
     if f.get("room_rate_per_day") and "room" not in ex.fields:
@@ -45,18 +48,25 @@ def read_page(ex: PageExtraction, jpeg: bytes) -> tuple[PageExtraction, dict | N
                                    "days": int(f.get("room_days") or 1)}, 0.85, ev, "vision")
     items = data.get("line_items") or []
     total = ex.get("total")
-    ocr_sum = sum(li.amount for li in ex.line_items)
     llm_sum = sum(float(i.get("amount") or 0) for i in items)
-    # replace OCR items only if OCR did not add up and the model's items do,
-    # or if OCR found no items at all (a Hindi or handwritten bill) and the model's items match its total
     if items and not ex.line_items and (total is None or abs(llm_sum - total) <= 0.5):
         ex.line_items = [LineItem(str(i["description"]), float(i["amount"]), 0.75, ev, method="vision") for i in items]
         ex.issues.append("line_items_from_vision")
-    elif items and total is not None and abs(ocr_sum - total) > 0.5 and abs(llm_sum - total) <= 0.5:
-        ex.line_items = [LineItem(str(i["description"]), float(i["amount"]), 0.85, ev, method="vision") for i in items]
-        ex.issues.append("line_items_from_vision")
     ex.engine = "tesseract+vision"
     return ex, usage
+
+
+DECIDES_MONEY = ("total", "room", "admission_date", "discharge_date", "diagnosis")
+
+
+def read_by_model(pages: list[PageExtraction]) -> list[str]:
+    """What the payable amount depends on and only the model has read. An officer confirms it before money moves."""
+    out = []
+    for p in pages:
+        if p.doc_type in ("bill", "discharge"):
+            out += [name.replace("_", " ") for name in DECIDES_MONEY if name in p.fields and p.fields[name].method == "vision"]
+            out += ["bill lines"] if any(li.method == "vision" for li in p.line_items) else []
+    return list(dict.fromkeys(out))
 
 
 def suggest_category(description: str) -> tuple[str | None, dict | None]:

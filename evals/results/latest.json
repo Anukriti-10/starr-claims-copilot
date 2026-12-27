@@ -54,8 +54,8 @@
       "p95": 0.01
     },
     "extract_s": {
-      "p50": 28.23,
-      "p95": 40.47
+      "p50": 29.84,
+      "p95": 42.23
     },
     "reconcile_s": {
       "p50": 0.0,
@@ -74,8 +74,8 @@
       "p95": 0.0
     },
     "total_s": {
-      "p50": 28.34,
-      "p95": 40.59
+      "p50": 29.96,
+      "p95": 42.36
     }
   },
   "settings": {
@@ -97,7 +97,7 @@
         "diagnosis": "Dengue fever",
         "total_billed": 51950
       },
-      "wall_s": 25.42
+      "wall_s": 33.06
     },
     {
       "claim_id": "CLM002",
@@ -113,7 +113,7 @@
         "diagnosis": "Pneumonia",
         "total_billed": 32900
       },
-      "wall_s": 25.9
+      "wall_s": 28.91
     },
     {
       "claim_id": "CLM003",
@@ -129,7 +129,7 @@
         "diagnosis": "Dengue fever",
         "total_billed": 139300
       },
-      "wall_s": 25.96
+      "wall_s": 26.61
     },
     {
       "claim_id": "CLM004",
@@ -145,7 +145,7 @@
         "diagnosis": "Typhoid fever",
         "total_billed": 35950
       },
-      "wall_s": 25.6
+      "wall_s": 22.3
     },
     {
       "claim_id": "CLM005",
@@ -161,7 +161,7 @@
         "diagnosis": "Pneumonia",
         "total_billed": 53200
       },
-      "wall_s": 26.73
+      "wall_s": 28.7
     },
     {
       "claim_id": "CLM006",
@@ -177,7 +177,7 @@
         "diagnosis": "Acute appendicitis",
         "total_billed": 85600
       },
-      "wall_s": 29.36
+      "wall_s": 28.06
     },
     {
       "claim_id": "CLM007",
@@ -193,7 +193,7 @@
         "diagnosis": "Pneumonia",
         "total_billed": 84900
       },
-      "wall_s": 41.85
+      "wall_s": 45.54
     },
     {
       "claim_id": "CLM008",
@@ -211,7 +211,7 @@
         "diagnosis": "Dengue fever",
         "total_billed": 57250
       },
-      "wall_s": 24.17
+      "wall_s": 25.31
     },
     {
       "claim_id": "CLM009",
@@ -227,7 +227,7 @@
         "diagnosis": "Fracture of radius",
         "total_billed": 125700
       },
-      "wall_s": 32.07
+      "wall_s": 31.45
     },
     {
       "claim_id": "CLM010",
@@ -243,7 +243,7 @@
         "diagnosis": "Typhoid fever",
         "total_billed": 68100
       },
-      "wall_s": 25.02
+      "wall_s": 26.65
     },
     {
       "claim_id": "CLM011",
@@ -259,7 +259,7 @@
         "diagnosis": "Acute appendicitis",
         "total_billed": 114750
       },
-      "wall_s": 27.91
+      "wall_s": 29.21
     },
     {
       "claim_id": "CLM012",
@@ -275,7 +275,7 @@
         "diagnosis": "Cataract",
         "total_billed": 107800
       },
-      "wall_s": 30.12
+      "wall_s": 31.39
     },
     {
       "claim_id": "CLM013",
@@ -291,7 +291,7 @@
         "diagnosis": "Cataract",
         "total_billed": 84500
       },
-      "wall_s": 29.64
+      "wall_s": 31.4
     },
     {
       "claim_id": "CLM014",
@@ -307,7 +307,7 @@
         "diagnosis": "Pneumonia",
         "total_billed": 70500
       },
-      "wall_s": 20.61
+      "wall_s": 21.61
     },
     {
       "claim_id": "CLM015",
@@ -323,7 +323,7 @@
         "diagnosis": "Dengue fever",
         "total_billed": 97000
       },
-      "wall_s": 23.83
+      "wall_s": 26.86
     },
     {
       "claim_id": "CLM016",
@@ -341,7 +341,7 @@
         "diagnosis": "Cataract",
         "total_billed": 139250
       },
-      "wall_s": 29.09
+      "wall_s": 30.78
     },
     {
       "claim_id": "CLM017",
@@ -357,7 +357,7 @@
         "diagnosis": "Fracture of radius",
         "total_billed": 133450
       },
-      "wall_s": 33.47
+      "wall_s": 34.69
     },
     {
       "claim_id": "CLM018",
@@ -373,7 +373,7 @@
         "diagnosis": "Cataract",
         "total_billed": 110300
       },
-      "wall_s": 28.8
+      "wall_s": 32.62
     },
     {
       "claim_id": "CLM019",
@@ -389,7 +389,7 @@
         "diagnosis": "Pneumonia",
         "total_billed": 45150
       },
-      "wall_s": 40.6
+      "wall_s": 42.38
     },
     {
       "claim_id": "CLM020",
@@ -405,7 +405,7 @@
         "diagnosis": "Cataract",
         "total_billed": 97000
       },
-      "wall_s": 30.25
+      "wall_s": 31.5
     }
   ],
   "change_request": {

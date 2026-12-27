@@ -143,3 +143,17 @@ def test_only_the_copy_of_a_bill_is_flagged_whatever_finishes_first(monkeypatch)
     assert flags() == {"FIRST": [], "COPY": ["duplicate_bill"]}
     pipeline.process_claim("FIRST")         # sent again later: still the original
     assert not run_one() and flags() == {"FIRST": [], "COPY": ["duplicate_bill"]}
+
+
+def test_two_events_never_get_the_same_time(monkeypatch):
+    """The Windows clock can stand still for 16 ms. Two claims with one arrival time have no "first" one."""
+    from datetime import datetime
+    from app import models
+
+    class StoppedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 27, 10, 0, tzinfo=tz)
+    monkeypatch.setattr(models, "datetime", StoppedClock)
+    times = [models.now() for _ in range(5)]
+    assert times == sorted(set(times)) and (times[-1] - times[0]).total_seconds() < 0.001

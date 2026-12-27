@@ -7,6 +7,7 @@ Every step records its latency; LLM calls record tokens and ₹ cost.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import logging
 import time
@@ -16,6 +17,8 @@ from datetime import date
 from sqlalchemy import delete, select, and_, or_
 
 from app import audit, hospitals
+from app.adjudication import complete
+from app.adjudication.categorize import categorize
 from app.adjudication.engine import adjudicate
 from app.adjudication.facts import build_facts
 from app.core.service import member_for
@@ -24,10 +27,12 @@ from app.config import settings
 from app.fraud.signals import detect, flag_names, future_dates, same_bill
 from app.ingestion.extract import extract_file, needs_vision
 from app.ingestion.fetch import download
+from app.ingestion.hindi_check import doubts, use_official_name
+from app.ingestion.parsers import KNOWN_DIAGNOSES
 from app.ingestion.reconcile import reconcile
-from app.ingestion.render import to_jpeg_bytes
+from app.ingestion.render import DamagedFile, to_jpeg_bytes
 from app.jobs import enqueue, handler
-from app.llm import assist
+from app.llm import assist, clauses
 from app.llm import client as llm
 from app.models import BillFingerprint, Claim, ClaimFile, LlmUsage, PageAsset, now
 from app.policy import catalog
@@ -41,6 +46,11 @@ HARD_BLOCKERS = {
     "rules_date_unknown": "The admission date could not be read, so the policy year is not certain.",
     "possible_exclusion": "The treatment may be excluded under clause 5.2. An officer must confirm.",
     "no_final_bill": "There is no final bill on the claim.",
+    "core_unavailable": "The member's record could not be read from the core system, so the policy start date and the waiting periods are not checked. Process the claim again when the core is back.",
+    "incomplete": "The claim is not complete, so ask for the missing part (policy clauses 7.1 and 7.2)",
+    "hindi_page_check": "A Hindi page could not be read with certainty",
+    "read_by_model": "Read from the page by the model, so an officer must compare it with the document",
+    "changed_by_model": "The amount depends on how the model reads the policy wording, so an officer must confirm it",
 }
 
 
@@ -92,11 +102,17 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
 
     # 2. extract every page
     t = time.perf_counter()
-    extracted, cost, vision_pages = [], 0.0, 0
+    extracted, damaged, cost, vision_pages = [], [], 0.0, 0
     for n, (pos, name, data) in enumerate(blobs):
-        for page in extract_file(data, pos, name):
+        try:
+            pages = extract_file(data, pos, name)
+        except DamagedFile as exc:              # one broken photo must not stop the other documents
+            log.warning("%s: %s", claim_id, exc)
+            damaged.append(name or f"file {pos + 1}")
+            pages = []
+        for page in pages:
             reasons = needs_vision(page.extraction)
-            if reasons and llm.enabled():
+            if llm.enabled() and any(r != "items_do_not_sum_to_total" for r in reasons):     # a bill that does not add up is for an officer
                 try:
                     jpeg = to_jpeg_bytes(page.image.image, 85)
                     page.extraction, usage = assist.read_page(page.extraction, jpeg)
@@ -108,6 +124,8 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
             page.extraction.issues += [f"weak_ocr:{r}" for r in reasons]
             extracted.append(page)
         _stage(claim_id, "extracting", 10 + int(60 * (n + 1) / max(1, len(blobs))))
+    if damaged and not extracted:
+        raise DamagedFile(f"No document could be opened: {', '.join(damaged)}")
     timings["extract_s"] = round(time.perf_counter() - t, 3)
     with session_scope() as s:
         s.execute(delete(PageAsset).where(PageAsset.claim_id == claim_id))
@@ -142,6 +160,7 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
                "dob": view.value("dob"), "first_policy_start": None}
     member, member_source, core_error = member_for(policy_number or view.value("policy_number"), id_card)
     timings["core_s"] = round(time.perf_counter() - t, 3)
+    use_official_name(view, member if member_source != "id_card" else {})
 
     # 5. fraud signals (compare with bills on claims received before this one)
     _stage(claim_id, "fraud_checks", 85)
@@ -158,13 +177,11 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
     t = time.perf_counter()
     discharge_text = "\n".join(p.extraction.text for p in extracted if p.extraction.doc_type == "discharge")
     facts = build_facts(view, member, network=network, discharge_text=discharge_text)
-    interpretation = None
-    if llm.enabled() and facts.plan:
-        # M3: the model reads the clause wording for what the tables could not decide; citations are verified
+    interpretation, without_model = None, copy.deepcopy(facts)
+    unknown = [ln.description for ln in facts.lines if categorize(ln.description)[0] == "unknown"]
+    if llm.enabled() and facts.plan and (unknown or facts.diagnosis not in KNOWN_DIAGNOSES):
+        # M3: the model reads the clause wording only for what the tables could not decide; citations are verified
         try:
-            from app.adjudication.categorize import categorize
-            from app.llm import clauses
-            unknown = [ln.description for ln in facts.lines if categorize(ln.description)[0] == "unknown"]
             interpretation, usage = clauses.interpret(facts.plan, facts.diagnosis, facts.procedure, unknown)
             facts.interpretation = interpretation
             with session_scope() as s:
@@ -172,6 +189,7 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
         except Exception as exc:  # the rules still decide on their own
             log.warning("clause interpretation failed for %s: %s", claim_id, exc)
     adj = adjudicate(facts)
+    by_rules = adjudicate(without_model) if interpretation else adj      # did the model's reading change the money?
     adj.notes += future_dates(view, today=date.today())
     suggestions = {}
     if llm.enabled():
@@ -189,16 +207,26 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
     hard = [b for b in adj.blockers if b in HARD_BLOCKERS]
     if "bill" in view.missing_documents:
         hard.append("no_final_bill")
+    if member_source == "id_card" and settings.core_mode != "documents":
+        hard.append("core_unavailable")          # an ID card does not say when the policy started
+    pages, confirmed = [p.extraction for p in extracted], member_source in ("core", "cache")
+    to_check = {"incomplete": complete.gaps(view, facts, adj.blockers, damaged, confirmed),
+                "hindi_page_check": doubts(pages, view, member), "read_by_model": assist.read_by_model(pages),
+                "changed_by_model": [f"our own tables alone give {by_rules.base_decision}, ₹{by_rules.payable:,}"]
+                if (by_rules.base_decision, by_rules.payable) != (adj.base_decision, adj.payable) else []}
+    hard += [name for name, what in to_check.items() if what]
     decision = "query" if (flags or hard) else adj.base_decision
     day_care = adj.claim_type == "daycare"
     reasons = [f"Claim type: day-care, because {facts.claim_type_reason}." if day_care else "Claim type: inpatient."]
-    if adj.base_decision == "reject" and adj.steps:
+    if adj.base_decision == "reject" and adj.steps and adj.steps[-1].applied:
         reasons.append(adj.steps[-1].explanation)
     elif day_care:
         reasons.append("Room rent limit not applied to a day-care claim (CR-1).")
     if "CR-2" in adj.clauses_applied:
         reasons.append("Non-network hospital: 15% co-pay added, 30% at most in total (CR-2).")
-    reasons += [f["detail"] for f in flags] + [HARD_BLOCKERS[h] for h in hard]
+    reasons += [f["detail"] for f in flags]
+    reasons += complete.remarks(view, confirmed)
+    reasons += [HARD_BLOCKERS[h] + (f": {'; '.join(to_check[h])}." if h in to_check else "") for h in hard]
     fields = {"patient_name": view.value("patient_name"), "admission_date": view.value("admission_date"),
               "discharge_date": view.value("discharge_date"), "diagnosis": view.value("diagnosis"),
               "total_billed": adj.total_billed}
@@ -212,7 +240,7 @@ def process_claim(claim_id: str, payload: dict | None = None) -> None:
         "missing_documents": view.missing_documents,
         "pages": [{"file_index": p.extraction.file_index, "page_index": p.extraction.page_index,
                    "doc_type": p.extraction.doc_type, "type_confidence": p.extraction.type_confidence,
-                   "engine": p.extraction.engine, "issues": p.extraction.issues,
+                   "engine": p.extraction.engine, "language": p.extraction.language, "issues": p.extraction.issues,
                    "fields": {k: asdict(v) for k, v in p.extraction.fields.items()},
                    "timings": p.timings} for p in extracted],
         "member": member, "member_source": member_source, "core_error": core_error,

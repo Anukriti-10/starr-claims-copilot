@@ -1,0 +1,216 @@
+[
+ {
+  "id": "HI1",
+  "policy": "STH2401591",
+  "name_hi": "अनीता जोशी",
+  "name": "Anita Joshi",
+  "age": 50,
+  "sex_hi": "महिला",
+  "sex": "F",
+  "dx_hi": "अस्थमा",
+  "dx": "Asthma",
+  "proc_hi": "दवा से इलाज",
+  "adm": "2026-12-10",
+  "dis": "2026-12-13",
+  "days": 3,
+  "rate": 5000,
+  "items": [
+   [
+    "कमरा किराया",
+    "Room rent",
+    15000
+   ],
+   [
+    "नर्सिंग शुल्क",
+    "Nursing charges",
+    2700
+   ],
+   [
+    "डॉक्टर शुल्क",
+    "Doctor visit charges",
+    3300
+   ],
+   [
+    "दवाइयाँ",
+    "Pharmacy",
+    5350
+   ],
+   [
+    "जाँच",
+    "Diagnostics",
+    2850
+   ],
+   [
+    "दस्ताने",
+    "Gloves",
+    300
+   ]
+  ],
+  "total": 29500,
+  "bill_no": "SAN/2026/7410",
+  "style": 0
+ },
+ {
+  "id": "HI2",
+  "policy": "STH2400925",
+  "name_hi": "रेखा कुलकर्णी",
+  "name": "Rekha Kulkarni",
+  "age": 62,
+  "sex_hi": "महिला",
+  "sex": "F",
+  "dx_hi": "मोतियाबिंद",
+  "dx": "Cataract",
+  "proc_hi": "मोतियाबिंद ऑपरेशन",
+  "adm": "2026-12-16",
+  "dis": "2026-12-18",
+  "days": 2,
+  "rate": 4000,
+  "items": [
+   [
+    "कमरा किराया",
+    "Room rent",
+    8000
+   ],
+   [
+    "नर्सिंग शुल्क",
+    "Nursing charges",
+    1800
+   ],
+   [
+    "डॉक्टर शुल्क",
+    "Doctor visit charges",
+    2200
+   ],
+   [
+    "सर्जन शुल्क",
+    "Surgeon fees",
+    26000
+   ],
+   [
+    "ऑपरेशन थिएटर शुल्क",
+    "OT charges",
+    9000
+   ],
+   [
+    "इम्प्लांट",
+    "Implants",
+    12500
+   ],
+   [
+    "दवाएं",
+    "Pharmacy",
+    2400
+   ]
+  ],
+  "total": 61900,
+  "bill_no": "SAN/2026/7439",
+  "style": 1
+ },
+ {
+  "id": "HI3",
+  "policy": "STH2402072",
+  "name_hi": "अरविंद राव",
+  "name": "Arvind Rao",
+  "age": 35,
+  "sex_hi": "पुरुष",
+  "sex": "M",
+  "dx_hi": "डेंगू",
+  "dx": "Dengue fever",
+  "proc_hi": "दवा से इलाज",
+  "adm": "2026-12-18",
+  "dis": "2026-12-23",
+  "days": 5,
+  "rate": 8000,
+  "items": [
+   [
+    "कमरा किराया",
+    "Room rent",
+    40000
+   ],
+   [
+    "नर्सिंग शुल्क",
+    "Nursing charges",
+    4500
+   ],
+   [
+    "डॉक्टर शुल्क",
+    "Doctor visit charges",
+    5500
+   ],
+   [
+    "दवाइयां",
+    "Pharmacy",
+    9100
+   ],
+   [
+    "जांच",
+    "Diagnostics",
+    6250
+   ],
+   [
+    "फाइल शुल्क",
+    "Documentation charges",
+    450
+   ]
+  ],
+  "total": 65800,
+  "bill_no": "SAN/2026/7468",
+  "style": 2
+ },
+ {
+  "id": "HI4",
+  "policy": "STH2402220",
+  "name_hi": "रेखा नायडू",
+  "name": "Rekha Naidu",
+  "age": 54,
+  "sex_hi": "महिला",
+  "sex": "F",
+  "dx_hi": "अपेंडिसाइटिस",
+  "dx": "Acute appendicitis",
+  "proc_hi": "अपेंडिक्स ऑपरेशन",
+  "adm": "2026-12-19",
+  "dis": "2026-12-22",
+  "days": 3,
+  "rate": 4500,
+  "items": [
+   [
+    "कमरा किराया",
+    "Room rent",
+    13500
+   ],
+   [
+    "नर्सिंग शुल्क",
+    "Nursing charges",
+    2700
+   ],
+   [
+    "डॉक्टर शुल्क",
+    "Doctor visit charges",
+    3300
+   ],
+   [
+    "सर्जन शुल्क",
+    "Surgeon fees",
+    34000
+   ],
+   [
+    "एनेस्थीसिया शुल्क",
+    "Anaesthetist fees",
+    9000
+   ],
+   [
+    "दवाएं",
+    "Pharmacy",
+    7450
+   ],
+   [
+    "टेलीफोन शुल्क",
+    "Telephone charges",
+    150
+   ]
+  ],
+  "total": 70100,
+  "bill_no": "SAN/2026/7497",
+  "style": 3
+ }
+]

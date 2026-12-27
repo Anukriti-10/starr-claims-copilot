@@ -60,3 +60,19 @@ def test_model_only_exclusion_goes_to_an_officer_not_to_zero():
     interp = {"excluded": {"value": True, "clause": "5.2", "quote": "Cosmetic treatment"}, "lines": {}}
     a = adjudicate(facts("Rhinoplasty", [("Surgeon fees", 60000)], interpretation=interp))
     assert "possible_exclusion" in a.blockers and a.payable == 60000
+
+
+def test_a_reading_that_changes_the_money_needs_an_officer(monkeypatch):
+    """The model may read a clause, but it never decides the money: the claim shows both amounts and waits."""
+    import app.pipeline as pipeline
+    from test_core_down import run
+    from app.db import init_db
+    init_db()                                                      # one claim id for all runs: two would be a duplicate bill
+    monkeypatch.setattr(pipeline, "KNOWN_DIAGNOSES", [])          # as if the tables did not know dengue fever
+    monkeypatch.setattr(pipeline.llm, "enabled", lambda: True)
+    reading = {"value": "none", "clause": "3.2", "quote": "payable only after 24 months"}
+    monkeypatch.setattr(pipeline.clauses, "interpret", lambda *a: ({"condition": reading, "lines": {}}, None))
+    assert run("CORE-DOWN")[:3] == ("approve", 51300, [])
+    reading["value"] = "cataract"                                  # wrong, but with a real quote
+    decision, payable, blockers, reasons = run("CORE-DOWN")
+    assert (decision, payable, blockers) == ("query", 40000, ["changed_by_model"]) and "approve, ₹51,300" in reasons

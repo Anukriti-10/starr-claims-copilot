@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from PIL import Image
 
+from . import hindi
 from .classify import classify_text
 from .ocr import ocr_image
 from .parsers import PageExtraction, parse_page
@@ -70,8 +71,17 @@ def extract_file(data: bytes, file_index: int, filename: str = "") -> list[Extra
         ocr = ocr_image(pimg.image)
         t2 = time.perf_counter()
         doc_type, type_conf, _ = classify_text(ocr.text)
-        ex = parse_page(ocr, pimg.image, doc_type, type_conf, file_index, pimg.page_index)
-        ex.engine = "tesseract"
+        in_hindi = hindi.read(pimg.image, ocr) if doc_type in ("unknown", "other") else None
+        if in_hindi:
+            original, english = in_hindi
+            doc_type, type_conf, _ = classify_text(english.text)
+            ex = parse_page(english, pimg.image, doc_type, type_conf, file_index, pimg.page_index)
+            for f in ex.fields.values():
+                f.method = "ocr-hindi"
+            ex.engine, ex.language, ex.text = "tesseract-hin", "hi", f"{original}\n\n[In English]\n{english.text}"
+        else:
+            ex = parse_page(ocr, pimg.image, doc_type, type_conf, file_index, pimg.page_index)
+            ex.engine = "tesseract"
         t3 = time.perf_counter()
         pages.append(ExtractedPage(
             extraction=ex, image=pimg,

@@ -19,12 +19,12 @@ Core: `mock`, LLM: `none`. Reproduce with `python -m evals.run_evals`.
 | Step | p50 (s) | p95 (s) |
 |---|---|---|
 | download_s | 0.0 | 0.01 |
-| extract_s | 28.23 | 40.47 |
+| extract_s | 29.84 | 42.23 |
 | reconcile_s | 0.0 | 0.0 |
 | core_s | 0.02 | 0.04 |
 | fraud_s | 0.0 | 0.01 |
 | adjudicate_s | 0.0 | 0.0 |
-| total_s | 28.34 | 40.59 |
+| total_s | 29.96 | 42.36 |
 
 | Claim | Decision (gold) | Payable (gold) | Flags |
 |---|---|---|---|

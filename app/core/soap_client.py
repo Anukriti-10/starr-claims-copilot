@@ -125,6 +125,9 @@ class CoreClient:
             return self._post(op, {"token": self._token_value(refresh=True), **values})
 
     # -- operations ---------------------------------------------------------------------------
+    def sign_in(self) -> None:
+        self._token_value()
+
     def get_member(self, policy_number: str) -> dict:
         r = self._call("member", {"policy_number": policy_number})
         si = r.get("sum_insured")

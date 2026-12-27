@@ -42,6 +42,7 @@ class Settings:
     llm_price_in_usd_per_mtok: float = field(default_factory=lambda: float(os.getenv("LLM_PRICE_IN_USD_PER_MTOK", "1.0")))
     llm_price_out_usd_per_mtok: float = field(default_factory=lambda: float(os.getenv("LLM_PRICE_OUT_USD_PER_MTOK", "5.0")))
     usd_inr: float = field(default_factory=lambda: float(os.getenv("USD_INR", "85")))
+    llm_max_calls_per_day: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_CALLS_PER_DAY", "300")))
     # demo logins (README lists them). Override in production.
     officer_password: str = field(default_factory=lambda: os.getenv("OFFICER_PASSWORD", "officer-demo-2026"))
     supervisor_password: str = field(default_factory=lambda: os.getenv("SUPERVISOR_PASSWORD", "supervisor-demo-2026"))

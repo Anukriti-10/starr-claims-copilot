@@ -41,7 +41,8 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
     flags: list[dict] = []
 
     # ---- total_mismatch: printed total vs the items it is made of
-    for b in view.bills:
+    printed = [b for b in view.bills if b.get("language") != "hi"]     # doubts on a Hindi page go to an officer (hindi_check.py)
+    for b in printed:
         if b["stated_total"] is not None and b["items_total"] and abs(b["stated_total"] - b["items_total"]) > 1:
             flags.append({"flag": "total_mismatch", "clause": "7.4",
                           "detail": f"Bill {b['bill_no'] or ''} states a total of ₹{b['stated_total']:,.2f} but its items add up to ₹{b['items_total']:,.2f}.",
@@ -50,9 +51,10 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
     # ---- impossible_dates: things that cannot happen on a genuine document
     seen = set()
     docs = {}
-    for c in view.alternatives.get("admission_date", []):
+    english = lambda name: [c for c in view.alternatives.get(name, []) if c.evidence.get("method") != "ocr-hindi"]
+    for c in english("admission_date"):
         docs.setdefault((c.evidence["file_index"], c.evidence["page_index"]), {})["adm"] = c
-    for c in view.alternatives.get("discharge_date", []):
+    for c in english("discharge_date"):
         docs.setdefault((c.evidence["file_index"], c.evidence["page_index"]), {})["dis"] = c
     for (fi, pi), pair in docs.items():
         adm, dis = _d(pair.get("adm").value if pair.get("adm") else None), _d(pair.get("dis").value if pair.get("dis") else None)
@@ -64,14 +66,14 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
                               "detail": f"Discharge date {dis} is before admission date {adm} on the {pair['adm'].doc_type}.",
                               "evidence": [{"file_index": fi, "page_index": pi}]})
     for name in ("admission_date", "discharge_date"):
-        for c in view.alternatives.get(name, []):
+        for c in english(name):
             d = _d(c.value)
             if d and d > today + timedelta(days=max(1, future_grace_days)) and c.confidence >= 0.8:
                 flags.append({"flag": "impossible_dates", "clause": "7.4",
                               "detail": f"{name.replace('_', ' ').capitalize()} {d} is in the future on the {c.doc_type}.",
                               "evidence": [{"file_index": c.evidence['file_index'], "page_index": c.evidence['page_index']}]})
     adm, dis = _d(view.value("admission_date")), _d(view.value("discharge_date"))
-    for b in view.bills:
+    for b in printed:
         bd = _d(b.get("bill_date"))
         if bd and adm and bd < adm - timedelta(days=1):
             flags.append({"flag": "impossible_dates", "clause": "7.4",
@@ -98,7 +100,7 @@ def detect(view: ClaimView, *, today: date, prior_bills: list[dict], member: dic
             continue
         break
     ages = []
-    for c in view.alternatives.get("age", []):
+    for c in english("age"):
         v = c.value.get("age") if isinstance(c.value, dict) else c.value
         if v and c.confidence >= AGE_CONF:
             ages.append((v, c.doc_type, c))

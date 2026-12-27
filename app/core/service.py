@@ -9,13 +9,41 @@ import httpx
 
 from app.config import settings
 
-from .soap_client import CoreClient, CoreError
+from .soap_client import CoreClient, CoreError, CoreUnavailable
 
 log = logging.getLogger("core")
 _client: CoreClient | None = None
 _cache: dict[str, tuple[float, dict]] = {}
 _lock = threading.Lock()
 CACHE_TTL_S = 600
+_status = "not checked yet"
+
+
+def status() -> str:
+    """For /healthz: "ok", or what was wrong the last time we spoke to the core."""
+    return "not used" if settings.core_mode == "documents" else _status
+
+
+def _remember(exc: CoreError | None) -> None:
+    global _status
+    text = str(exc or "").lower()
+    if isinstance(exc, CoreUnavailable) or "bad xml" in text:
+        _status = "not answering"
+    elif any(w in text for w in ("credential", "auth_failed", "session token")):
+        _status = "login refused: check CORE_USERNAME and CORE_PASSWORD"
+    else:
+        _status = "ok"               # it answered, even if it does not know this policy
+
+
+def check() -> str:
+    """Sign in once at start-up. A wrong password then shows on /healthz within seconds, not claim by claim."""
+    try:
+        client().sign_in()
+        _remember(None)
+    except CoreError as exc:
+        _remember(exc)
+        log.error("core system check failed: %s", exc)
+    return _status
 
 
 def client() -> CoreClient:
@@ -55,7 +83,9 @@ def member_for(policy_number: str | None, id_card: dict) -> tuple[dict, str, str
         if not m.get("plan"):
             raise CoreError("member record has no plan")
         _cache[policy_number] = (time.time() + CACHE_TTL_S, m)
+        _remember(None)
         return m, "core", None
     except CoreError as exc:
+        _remember(exc)
         log.warning("core lookup failed for %s: %s", policy_number, exc)
         return id_card, "id_card", str(exc)

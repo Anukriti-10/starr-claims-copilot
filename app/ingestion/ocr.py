@@ -55,6 +55,7 @@ class OcrPage:
     height: int
     lines: list[Line] = field(default_factory=list)
     engine: str = "tesseract"
+    digits: str = "eng"               # "hin" when amounts are written ०१२३४५६७८९
 
     @property
     def text(self) -> str:
@@ -70,8 +71,8 @@ class OcrPage:
         return sum(confs) / len(confs) if confs else 0.0
 
 
-def ocr_image(img: Image.Image, psm: int = 4) -> OcrPage:
-    data = pytesseract.image_to_data(img, config=f"--psm {psm}", output_type=Output.DICT)
+def ocr_image(img: Image.Image, psm: int = 4, lang: str = "eng") -> OcrPage:
+    data = pytesseract.image_to_data(img, lang=lang, config=f"--psm {psm}", output_type=Output.DICT)
     groups: dict[tuple[int, int, int], list[Word]] = {}
     for i, raw in enumerate(data["text"]):
         text = raw.strip()

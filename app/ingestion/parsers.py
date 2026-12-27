@@ -61,6 +61,7 @@ class PageExtraction:
     issues: list[str] = field(default_factory=list)
     text: str = ""
     engine: str = "tesseract"
+    language: str = "en"             # "hi": read through hindi.py
 
     def get(self, name: str) -> Any:
         f = self.fields.get(name)
@@ -416,7 +417,7 @@ def _parse_bill_items(page: OcrPage, image: Image.Image, out: PageExtraction, fi
     money_words = [w for w in region if w.left > page.width * 0.45 and parse_money(w.text) is not None]
     amount_x0 = int(min((w.left for w in money_words), default=page.width * 0.6) - 0.04 * page.width)
     label_x0 = int(max(0, min((ln.bbox[0] for ln in lines[header_idx:header_idx + 4]), default=0) - 0.01 * page.width))
-    rows, total = read_table(image, int(label_top), int(amount_top), int(bottom), amount_x0, label_x0)
+    rows, total = read_table(image, int(label_top), int(amount_top), int(bottom), amount_x0, label_x0, page.digits)
 
     def frac(b):
         return [round(b[0] / page.width, 4), round(b[1] / page.height, 4), round(b[2] / page.width, 4), round(b[3] / page.height, 4)]
@@ -426,7 +427,7 @@ def _parse_bill_items(page: OcrPage, image: Image.Image, out: PageExtraction, fi
     for r in rows:
         a0, a1 = r["amount_band"]
         for ln in lines[header_idx + 1:]:
-            money = [w for w in ln.words if w.left >= amount_x0 and parse_money(w.text) is not None]
+            money = [w for w in ln.words if w.left >= amount_x0 and (parse_money(w.text) is not None or page.engine == "tesseract-hin")]
             if not money or not (a0 - 6 <= money[0].cy <= a1 + 6):
                 continue
             left = [w for w in ln.words if w.right <= r["label_x1"] and parse_money(w.text) is None]

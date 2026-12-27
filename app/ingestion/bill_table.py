@@ -22,15 +22,16 @@ from PIL import Image
 
 from .digits import glyphs
 
+HINDI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 STRICT_MONEY = re.compile(r"^\d{1,3}(?:,\d{2,3})*\.\d{2}$|^\d+\.\d{2}$")
 
 
-def remove_rules(grey: np.ndarray) -> np.ndarray:
+def remove_rules(grey: np.ndarray, shortest: float = 0.125) -> np.ndarray:
     """Paint long horizontal ruled lines white so they do not merge into the
     first or last text row (they made '56,000.00' read as '39,000')."""
     inv = 255 - grey
     _, bw = cv2.threshold(inv, 80, 255, cv2.THRESH_BINARY)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(40, grey.shape[1] // 8), 1))
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(40, int(grey.shape[1] * shortest)), 1))
     lines = cv2.morphologyEx(bw, cv2.MORPH_OPEN, kernel)
     lines = cv2.dilate(lines, np.ones((5, 3), np.uint8))
     out = grey.copy()
@@ -77,20 +78,23 @@ def _variants(crop: Image.Image) -> list[Image.Image]:
     return out
 
 
-def read_amount_candidates(crop: Image.Image) -> list[tuple[float, int]]:
+def read_amount_candidates(crop: Image.Image, digits: str = "eng") -> list[tuple[float, int]]:
     """All strictly valid money reads of a crop with their vote counts, best first."""
     votes: dict[float, int] = {}
+    allowed = "0123456789,." + ("०१२३४५६७८९" if digits == "hin" else "")
     for img in _variants(crop):
-        txt = pytesseract.image_to_string(img, config="--psm 7 -c tessedit_char_whitelist=0123456789,.").strip().replace(" ", "")
+        txt = pytesseract.image_to_string(img, lang=digits, config=f"--psm 7 -c tessedit_char_whitelist={allowed}").strip().replace(" ", "")
+        if digits == "hin":                      # '२४,०००,००': the last comma is the decimal point
+            txt = re.sub(r",(\d{2})$", r".\1", txt.translate(HINDI_DIGITS).strip(",."))
         if STRICT_MONEY.match(txt):
             v = float(txt.replace(",", ""))
             votes[v] = votes.get(v, 0) + 1
     return sorted(votes.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def read_amount(crop: Image.Image) -> tuple[float | None, str, float, list[float]]:
+def read_amount(crop: Image.Image, digits: str = "eng") -> tuple[float | None, str, float, list[float]]:
     """Best amount, raw text, confidence and the runner-up readings."""
-    cands = read_amount_candidates(crop)
+    cands = read_amount_candidates(crop, digits)
     if not cands:
         return None, "", 0.0, []
     (best, n), total_votes = cands[0], sum(c for _, c in cands)
@@ -109,7 +113,7 @@ def read_label(crop: Image.Image) -> str:
 
 
 def read_table(image: Image.Image, label_top: int, amount_top: int, bottom: int,
-               amount_x0: int, label_x0: int = 0) -> tuple[list[dict], dict | None]:
+               amount_x0: int, label_x0: int = 0, digits: str = "eng") -> tuple[list[dict], dict | None]:
     """Rows between the header and the TOTAL, plus the TOTAL itself.
 
     The description column and the amount column are segmented separately because
@@ -126,7 +130,7 @@ def read_table(image: Image.Image, label_top: int, amount_top: int, bottom: int,
     a_bands = [(amount_top + a, amount_top + b) for a, b in ink_bands(grey[amount_top:bottom, amount_x0:right])]
     a_reads = []
     for a0, a1 in a_bands:
-        value, raw, conf, alts = read_amount(image.crop((amount_x0, a0 - 4, right, a1 + 4)))
+        value, raw, conf, alts = read_amount(image.crop((amount_x0, a0 - 4, right, a1 + 4)), digits)
         if value is not None:
             a_reads.append(((a0, a1), value, raw, conf, alts))
     if not a_reads:

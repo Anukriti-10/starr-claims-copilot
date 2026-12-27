@@ -164,8 +164,11 @@ def reconcile(pages: list[tuple[PageExtraction, str]]) -> ClaimView:
     hashes = {(e.file_index, e.page_index): dh for e, dh in pages}
     for ex in by_type.get("bill", []):
         items_sum = round(sum(li.amount for li in ex.line_items), 2)
+        total = ex.get("total")
+        if "total_label_unreadable" in ex.issues and total is not None and abs(total - items_sum) > 1:
+            total = None         # no word "Total" on the page: this is the last line of a cut-off bill, not a changed total
         view.bills.append({"file_index": ex.file_index, "page_index": ex.page_index, "bill_no": ex.get("bill_no"),
-                           "stated_total": ex.get("total"), "items_total": items_sum, "issues": ex.issues,
+                           "stated_total": total, "items_total": items_sum, "issues": ex.issues, "language": ex.language,
                            "admission_date": ex.get("admission_date"), "discharge_date": ex.get("discharge_date"),
                            "bill_date": ex.get("bill_date"), "hospital": ex.get("header"),
                            "patient_name": ex.get("patient_name"),

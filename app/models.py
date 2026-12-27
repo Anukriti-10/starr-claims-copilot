@@ -1,7 +1,8 @@
 """Tables. JSON columns hold the extraction / adjudication documents shown in the workbench."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from threading import Lock
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -9,8 +10,19 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
 
+_clock, _last = Lock(), datetime.min.replace(tzinfo=timezone.utc)
+
+
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    """The time, but never the same time twice. The Windows clock can stand still for 16 ms, and of two claims
+    with one arrival time nobody could say which bill came first."""
+    global _last
+    with _clock:
+        t = datetime.now(timezone.utc)
+        if timedelta(0) <= _last - t < timedelta(seconds=1):
+            t = _last + timedelta(microseconds=1)
+        _last = t
+        return t
 
 
 class Claim(Base):
