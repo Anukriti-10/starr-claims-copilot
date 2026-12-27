@@ -2,7 +2,7 @@
 
 ## [1.2.0] — Hindi pages, and no approval while the core is down
 
-**Shipped to the live link:** not yet
+**Shipped to the live link:** 27 Dec 2026, 5:30 pm IST — https://starr-claims-demo.duckdns.org
 
 ### What went wrong after 1.1.0, and what we changed
 
@@ -28,7 +28,7 @@ The same fault in another form: a check that cannot run must not count as passed
 - **Hindi pages (bonus).** Bills, discharge summaries and prescriptions in Hindi are read on our own server, with English or Hindi digits. Unclear pages go to an officer with the doubt written out. Results and limits are in the README.
 - **"Explain in plain words" (M3).** The clauses that changed the amount, explained by the model when one is on, or shown as the policy wording when none is. The model can explain the wording, but it never decides the money: code drops any explanation with a wrong quote or a new number.
 - **Tighter limits on the model.** It is asked about clauses only for illnesses and bill lines our tables do not know (before, it was asked on every claim). It can no longer replace bill amounts that do not add up, because that could hide a tampered bill. Anything it reads that affects the amount, on a page or in a clause, is confirmed by an officer.
-- **A model inside India.** The OpenAI-style client now also works with GPT-5.6 on Amazon Bedrock in Mumbai. `python -m scripts.probe_llm` tests the settings, `LLM_MAX_CALLS_PER_DAY` limits the cost.
+- **A model inside India.** The OpenAI-style client can be pointed at GPT-5.6 on Amazon Bedrock in Mumbai. It has not answered yet: on 27 Dec Amazon refused the test calls for this new account ("Operation not allowed"), so the live link runs with no model. `python -m scripts.probe_llm` tests the settings, `LLM_MAX_CALLS_PER_DAY` limits the cost.
 
 ### Not changed
 

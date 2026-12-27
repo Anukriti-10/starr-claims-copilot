@@ -98,7 +98,7 @@ Any host that runs the `Dockerfile` works. Set these there: `SECRET_KEY`, `CORE_
 
 The date allowance exists because the 2027 rules are live before 2027: a claim admitted on 5 Jan 2027 is a future date in December. Within the allowance such a date becomes a note for the officer instead of `impossible_dates`. A discharge before admission is always flagged. Production should use 1.
 
-**A model is optional.** With `LLM_PROVIDER=none` no document leaves the server. To switch one on inside India, use Amazon Bedrock in Mumbai: the values are in `.env.example`, and `python -m scripts.probe_llm` tests them. `LLM_MAX_CALLS_PER_DAY` limits the cost.
+**A model is optional.** With `LLM_PROVIDER=none` no document leaves the server. To switch one on inside India, use Amazon Bedrock in Mumbai: the values are in `.env.example`, and `python -m scripts.probe_llm` tests them. These settings have not had a successful call yet, because Amazon has not opened Bedrock for this account. `LLM_MAX_CALLS_PER_DAY` limits the cost.
 
 On your own machine or an on-premises VM:
 
@@ -130,10 +130,10 @@ It returns 404 unless `EVAL_HOOK_ENABLED=true`. Sending the same claim again ret
 | M1 | Discovery, architecture, rollout | Done | [docs/M1_DISCOVERY_AND_ROLLOUT.md](docs/M1_DISCOVERY_AND_ROLLOUT.md) |
 | M2 | Upload, page classification, extraction, async with retries and progress | Done | `app/ingestion/`, `app/jobs.py`, `app/pipeline.py` |
 | M3 | Deterministic rules with a reason and clause on every line | Done | `app/adjudication/`, `app/policy/policies.yaml` |
-| M3 | LLM interpretation of clauses, quotes checked word for word; "Explain in plain words" on every claim | Built and unit-tested. With a model on, the explanation is shown only if its quote is in the clause and it has no new number. With none, the button shows the policy wording. `/healthz` shows which one the live link uses (`llm`) | `app/llm/clauses.py` |
+| M3 | LLM interpretation of clauses, quotes checked word for word; "Explain in plain words" on every claim | Built and unit-tested, but no model is on at the live link: Amazon Bedrock refused calls from this new account on 27 Dec. With a model on, the explanation is shown only if its quote is in the clause and it has no new number. With none, the button shows the policy wording. `/healthz` shows which one the live link uses (`llm`) | `app/llm/clauses.py` |
 | M4 | Duplicate bills, impossible dates, totals, name and age mismatch | Done | `app/fraud/signals.py` |
 | M5 | Queue, source-linked fields, approve or override with reason, metrics | Done | `web/`, `app/api/` |
-| M6 | SOAP sessions, retries, idempotency, push, reconcile; no approval while the core is down | Lookups tested on the live sandbox; push and reconcile tested on the mock | `app/core/` |
+| M6 | SOAP sessions, retries, idempotency, push, reconcile; no approval while the core is down | Lookups tested on the live sandbox; one approval (CLM001) sent to it and confirmed with a reference number; failures tested on the mock | `app/core/` |
 | M7 | Day-care claims and non-network co-pay from 1 Jan 2027 | Done | [CHANGELOG.md](CHANGELOG.md), `policies/change_request_2027.md` |
 | G1 | Reproducible evals | Done | `evals/` |
 | G2 | Audit trail of automated and human decisions | Done, hash-chained | `app/audit.py` |
@@ -156,4 +156,4 @@ AI wrote most of this code. This log says which tool wrote what, and what I did 
 | 25 Dec | Claude Code | Repo audit; change request M7 (rules by date, day-care, non-network co-pay, rollout), tests, evals, fixes, and docs | Reviewed summary before applying |
 | 25 Dec | Antigravity | Applied the 1.1.0 patch, ran `pytest` (75 passed) and `evals.run_evals`, committed and pushed the 4 commits | Reviewed commit list, test output, and eval summary |
 | 27 Dec | Claude Code | AWS deployment steps | Deployed live on AWS EC2 Mumbai (`ap-south-1`) with Docker Compose, DuckDNS, and Caddy HTTPS myself |
-| 27 Dec | Claude Code | Version 1.2.0: Hindi pages, the rules for a core outage and for incomplete claims, the `/healthz` check, "Explain in plain words", tests and docs | I uploaded a claim on the live site and saw "core system unavailable", which led to the core check. I checked what happens when a claim has missing images, which led to the rule for incomplete claims. The first version failed a test on my Windows PC because of the clock. After the fix, all tests and evals passed on my PC. |
+| 27 Dec | Claude Code | Version 1.2.0: Hindi pages, the rules for a core outage and for incomplete claims, the `/healthz` check, "Explain in plain words", tests and docs | I uploaded a claim on the live site and saw "core system unavailable", which led to the core check. I checked what happens when a claim has missing images, which led to the rule for incomplete claims. The first version failed a test on my Windows PC because of the clock. After the fix, all tests and evals passed on my PC. On the live site I checked claims, duplicates, adding a wrong policy for different users, and tested everything there before making the updates. |
