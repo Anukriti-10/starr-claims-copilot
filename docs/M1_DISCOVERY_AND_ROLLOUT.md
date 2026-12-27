@@ -30,7 +30,7 @@ See [ARCHITECTURE.md](../ARCHITECTURE.md). In short: local OCR and a determinist
 1. **Deploy in India.** The app is one Docker image. Production runs in AWS ap-south-1 (Mumbai) or Azure Central India, or on Starr's own servers via `docker compose`. The database and file storage are in the same region.
 2. **Local by default.** OCR (Tesseract), rules, fraud checks and storage run in-region. With `LLM_PROVIDER=none`, no claim data leaves the server.
 3. **In-region model when needed.** If Starr approves a model, use an India-hosted endpoint (Vertex AI asia-south1, Bedrock ap-south-1, Azure OpenAI Central India) or a self-hosted open model. Configured through `LLM_BASE_URL` with no code change.
-4. **Minimise what is sent.** Only the single page that failed local OCR is sent, never the whole claim, and nothing about the member from the core system.
+4. **Minimise what is sent.** To read a page, only the page that failed local OCR is sent. For a clause question, only the clause wording and the facts it needs: the diagnosis, the procedure, unknown bill lines, or the amounts of that deduction. The officer chat needs the text of that one claim, so a model is switched on only when it runs in India.
 5. **Controls.** Encryption at rest (volume / RDS encryption) and TLS in transit. Officer login, an audit trail with a verifiable hash chain, and retention configured to Starr's policy.
 
 The demo deployment uses synthetic data only.
@@ -39,10 +39,10 @@ The demo deployment uses synthetic data only.
 
 | Week | What happens | Exit criterion |
 |---|---|---|
-| 0 | Shadow mode: the copilot decides every claim the 5 officers handle; officers decide as usual; we compare | Agreement ≥ 95% on payable amount for 2 weeks of claims |
-| 1–2 | Assist mode: officers work from the workbench and approve or override; every override has a reason | Override reasons reviewed weekly; rules or extraction fixed |
-| 3–4 | Straight-through for clean claims: `approve` with no flags is pushed to the core after a supervisor spot-check of 10% | No payment errors in spot-checks; supervisor sign-off |
-| 5 | Decision on scale-up to the next team | Metrics below met |
+| 1–2 | Shadow mode: the copilot decides every claim the 5 officers handle; officers decide as usual; we compare | Agreement ≥ 95% on payable amount for 2 weeks of claims |
+| 3–4 | Assist mode: officers work from the workbench and approve or override; every override has a reason | Override reasons reviewed weekly; rules or extraction fixed |
+| 5–6 | Straight-through for clean claims: `approve` with no flags is pushed to the core after a supervisor spot-check of 10% | No payment errors in spot-checks; supervisor sign-off |
+| 7 | Decision on scale-up to the next team | Metrics below met |
 
 ### Releasing a rule change during the pilot
 
@@ -59,7 +59,7 @@ The 2027 change is the model for every later one:
 | Metric | Today | Pilot target |
 |---|---|---|
 | Turnaround from receipt to decision | 4 days | Same day for clean claims, under 1 day overall |
-| Officer time per claim | (measure in week 0) | Halved |
+| Officer time per claim | (measure in weeks 1–2) | Halved |
 | Payable amount accuracy vs officer | n/a | ≥ 98% within ₹1 |
 | Override rate | n/a | Under 10%, falling week on week |
 | Fraud signals confirmed by investigators | n/a | ≥ 50% precision; no planted case missed |
@@ -71,9 +71,10 @@ The 2027 change is the model for every later one:
 |---|---|
 | OCR misreads an amount | Bill table checksum against the printed total, guarded repair, low-confidence fields marked "check", vision fallback |
 | False fraud alarms annoy officers | Flags need confident reads; OCR-explainable gaps are not flagged; flag precision tracked |
-| Core system slow or down | Calls run in background jobs with retries; decisions wait in an idempotent outbox; ID-card fallback for member data is clearly marked |
+| Core system slow or down | Calls run in background jobs with retries; decisions wait in an idempotent outbox; a claim the core has not confirmed is never approved |
+| A check cannot run and nobody notices. This happened on our first deploy day: a wrong core password gave 11 wrong answers | `/healthz` reports the core login, and the claim becomes a query that says what was not checked |
 | Rule change hits claims in the queue | Rules version comes from the admission date, never from the processing date |
 | Network status missing, 15% overpaid | Claim goes to an officer with both amounts shown; the answer is remembered for that hospital |
 | Scope change mid-week | Rules live in `policies.yaml`; co-pay conditions are data; claim type flows through the pipeline; CHANGELOG and evals updated with each change |
-| Officers do not trust the numbers | Every field links to its source page; every line shows its rule and clause; nothing is paid without an officer in the pilot |
-| Model data leaves India | Model off by default; in-region endpoint only; single-page minimisation |
+| Officers do not trust the numbers | Every field links to its source page; every line shows its rule and clause; no claim is paid without an officer before weeks 5–6, and then only clean claims |
+| Model data leaves India | Model off by default; in-region endpoint only; only what the question needs is sent |

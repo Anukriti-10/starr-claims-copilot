@@ -14,6 +14,15 @@ Reads a claim's scanned bills, discharge summary, prescriptions, lab reports and
 | Field-level F1 | 1.0 |
 | Model cost per claim | ₹0 (local OCR, no model) |
 
+| All 60 public claims, on the live link | Result |
+|---|---|
+| Processed without a failure | 60/60 |
+| Sent to an officer with a fraud or quality flag | 7: duplicate bill (CLM032, CLM056), total does not match its lines (CLM008, CLM041), impossible dates (CLM016), name or age mismatch (CLM023, CLM049) |
+| False alarms on the gold set | 0: its only two `query` claims, CLM008 and CLM016, are the only two flagged |
+| Time per claim on 27 Dec, two workers on a small server | Median 34 s, 95% under 58 s |
+
+Only the 20 gold claims have a published answer, so accuracy is stated for those.
+
 | Change request M7, our 14 own cases | Before | After |
 |---|---|---|
 | Correct decision, amount and claim type | 3/14 | **14/14** |
@@ -41,6 +50,15 @@ Reproduce the tables above it with `python -m evals.run_evals`. Details and late
 | Claims supervisor | `supervisor` | `supervisor-demo-2026` |
 
 These are demo logins for synthetic data.
+
+### A 3-minute tour
+
+1. Sign in as the officer and open **CLM003**. The room was above the policy limit and some items are not payable, so ₹83,767 of ₹139,300 is paid. Press **source** next to a value: the page opens with the place marked.
+2. On the same claim press **Explain in plain words** to see the exact policy clause behind every deduction.
+3. Open **CLM032**: a duplicate of the bill in CLM004, stopped for an officer.
+4. Open **CRD2** and **CRD3** for the 2027 change request: a day-care claim with no room limit, and a non-network claim with 10% + 15% co-pay.
+5. Open **UP261227ADB497**: a printed Hindi claim, read on our own server.
+6. Open **CLM001**: approved by an officer and confirmed by the client's core system.
 
 ## Setup
 
@@ -74,8 +92,8 @@ With `SEED_DEMO=true` the first start downloads the public claims (45 MB) and re
 ### Commands
 
 ```bash
-python -m pytest -q                  # tests
-python -m evals.run_evals            # evals, writes evals/REPORT.md (about 4 minutes)
+python -m pytest -q                  # 107 tests (2 are skipped without the Hindi data)
+python -m evals.run_evals            # evals, writes evals/REPORT.md (about 4 to 10 minutes)
 python -m evals.run_evals CLM003     # one claim, no report
 python -m evals.hindi                # Hindi pages (about 1 minute)
 python -m scripts.probe_core         # read-only check of the SOAP contract
@@ -130,7 +148,7 @@ It returns 404 unless `EVAL_HOOK_ENABLED=true`. Sending the same claim again ret
 | M1 | Discovery, architecture, rollout | Done | [docs/M1_DISCOVERY_AND_ROLLOUT.md](docs/M1_DISCOVERY_AND_ROLLOUT.md) |
 | M2 | Upload, page classification, extraction, async with retries and progress | Done | `app/ingestion/`, `app/jobs.py`, `app/pipeline.py` |
 | M3 | Deterministic rules with a reason and clause on every line | Done | `app/adjudication/`, `app/policy/policies.yaml` |
-| M3 | LLM interpretation of clauses, quotes checked word for word; "Explain in plain words" on every claim | Built and unit-tested, but no model is on at the live link: Amazon Bedrock refused calls from this new account on 27 Dec. With a model on, the explanation is shown only if its quote is in the clause and it has no new number. With none, the button shows the policy wording. `/healthz` shows which one the live link uses (`llm`) | `app/llm/clauses.py` |
+| M3 | LLM interpretation of clauses, quotes checked word for word; "Explain in plain words" on every claim | Live: the exact clause behind every deduction. Built and tested, not live: explanations by a model, shown only if the quote is word for word in the clause and no number is new. No model is on because data must stay in India, Amazon Bedrock in Mumbai refused this new account on 27 Dec, and the small models we tried were not reliable enough ([results](ARCHITECTURE.md#what-the-llm-does-and-does-not-do)). `/healthz` shows the setting (`llm`) | `app/llm/clauses.py` |
 | M4 | Duplicate bills, impossible dates, totals, name and age mismatch | Done | `app/fraud/signals.py` |
 | M5 | Queue, source-linked fields, approve or override with reason, metrics | Done | `web/`, `app/api/` |
 | M6 | SOAP sessions, retries, idempotency, push, reconcile; no approval while the core is down | Lookups tested on the live sandbox; one approval (CLM001) sent to it and confirmed with a reference number; failures tested on the mock | `app/core/` |
@@ -156,4 +174,4 @@ AI wrote most of this code. This log says which tool wrote what, and what I did 
 | 25 Dec | Claude Code | Repo audit; change request M7 (rules by date, day-care, non-network co-pay, rollout), tests, evals, fixes, and docs | Reviewed summary before applying |
 | 25 Dec | Antigravity | Applied the 1.1.0 patch, ran `pytest` (75 passed) and `evals.run_evals`, committed and pushed the 4 commits | Reviewed commit list, test output, and eval summary |
 | 27 Dec | Claude Code | AWS deployment steps | Deployed live on AWS EC2 Mumbai (`ap-south-1`) with Docker Compose, DuckDNS, and Caddy HTTPS myself |
-| 27 Dec | Claude Code | Version 1.2.0: Hindi pages, the rules for a core outage and for incomplete claims, the `/healthz` check, "Explain in plain words", tests and docs | I uploaded a claim on the live site and saw "core system unavailable", which led to the core check. I checked what happens when a claim has missing images, which led to the rule for incomplete claims. The first version failed a test on my Windows PC because of the clock. After the fix, all tests and evals passed on my PC. On the live site I checked claims, duplicates, adding a wrong policy for different users, and tested everything there before making the updates. |
+| 27 Dec | Claude Code | Version 1.2.0: Hindi pages, the rules for a core outage and for incomplete claims, the `/healthz` check, "Explain in plain words", tests and docs. A one-time test of three small open models | I uploaded a claim on the live site and saw "core system unavailable", which led to the core check. I asked what happens when a claim has missing images, which led to the rule for incomplete claims. The first version failed a test on my Windows PC because of the clock. After the fix, all tests and evals passed on my PC. On the live site I uploaded the CLM001 files again and saw the copy flagged as `duplicate_bill`, uploaded two Hindi claims with the wrong policy number and saw both go to an officer, and approved CLM001, which the core confirmed with a reference number. |

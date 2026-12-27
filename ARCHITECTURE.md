@@ -91,6 +91,24 @@ Change request M7 applies to admissions from 1 Jan 2027. `policies.yaml` lists `
 
 Calls are limited per day (`LLM_MAX_CALLS_PER_DAY`), every call is metered in rupees, and if the model is down the claim is decided without it.
 
+**We tested models before trusting one.** On 27 Dec we ran three small open models that could run on a server of our own, with the app's own code, on the 15 different deduction patterns found in the 60 public claims. This was a one-time test and is not part of `evals/`.
+
+| Model | Explanations that passed the code's checks |
+|---|---|
+| Qwen 2.5 1.5B | 25 of 35 |
+| Qwen 2.5 3B | 31 of 35 |
+| Llama 3.2 3B | 31 of 35 |
+
+But some that passed were wrong: one said clause 3.1 the wrong way round. The checks prove that a quote is real and that no number is new. They cannot prove the meaning. So the live link runs with no model, and before one is switched on, officers should review a sample of its explanations. This is also why a model can never change an amount without an officer.
+
+## How an officer can trust a number
+
+- **It shows where it was read.** Every extracted field and bill line opens its source page with the place marked. If two documents disagree, both values are shown.
+- **It shows why.** Every bill line has a reason, and every deduction shows its clause and the amount before and after. A test checks that our clause text is word for word in the policy PDF.
+- **It does not hide doubt.** A bill must add up. If something cannot be read or checked, the claim becomes a query and says what is missing.
+- **It is the same every time.** Exact decimal arithmetic, with the rules version taken from the admission date. No model is part of the calculation.
+- **It cannot be changed quietly.** An override needs a written reason. Automated and human decisions go into a hash-chained audit log, and `/api/audit/verify` checks the chain.
+
 ## Trade-offs
 
 - **OCR first, LLM second.** Tesseract runs in our container: free, deterministic, and data stays on the server. On these documents a tuned OCR path with checksum validation reached 100% on the gold set. The vision model is a fallback for pages that fail validation. Cost: more code to maintain than a pure-LLM extractor.
