@@ -8,6 +8,8 @@ flowchart LR
   B --> C[Render and clean pages<br/>deskew, crop]
   C --> D[Local OCR<br/>Tesseract, word boxes]
   D --> E[Classify page<br/>bill, discharge, Rx, ID, lab]
+  D -->|Hindi page| HI[Hindi OCR<br/>labels swapped to English]
+  HI --> E
   E --> F[Parse fields and bill table<br/>checksum against TOTAL]
   F -->|weak page only| V[Vision LLM<br/>optional]
   F --> G[Reconcile documents<br/>one view of the claim]
@@ -29,13 +31,14 @@ flowchart LR
 | OCR | `app/ingestion/ocr.py` | Tesseract with word boxes and confidences (boxes drive the source highlight) |
 | Classify | `app/ingestion/classify.py` | Fuzzy keyword scoring into bill, discharge, prescription, ID, lab, other |
 | Parse | `app/ingestion/parsers.py`, `bill_table.py` | Label → value by position; bill table read row by row with digit-only OCR and voting |
+| Hindi | `app/ingestion/hindi.py`, `hindi_check.py` | Reads Hindi pages with local OCR, swaps known Hindi labels for the English ones the parser knows, and lists every doubt for the officer |
 | Reconcile | `app/ingestion/reconcile.py` | Picks each field from the most reliable document; folds duplicate pages; keeps alternatives |
 | Core adapter | `app/core/` | SOAP client (sessions, retries, idempotency), contract in one file, mock for dev |
 | Fraud | `app/fraud/signals.py` | The four named flags, each with evidence |
 | Bill digits | `app/ingestion/digits.py` | When a bill does not add up, compares doubtful digits with the page's own zeros |
 | Claim type | `app/adjudication/claim_type.py` | Day-care or inpatient, from the discharge summary and the dates |
 | Rules | `app/adjudication/engine.py`, `app/policy/policies.yaml` | Exact decimal arithmetic, one trace step per rule, clause per line, rules version by admission date |
-| Clause reading | `app/llm/clauses.py` | Optional: the model answers three closed questions about the wording; quotes are checked word for word |
+| Clause reading | `app/llm/clauses.py` | Optional: the model answers three closed questions about the wording, and explains a finished decision in plain words; quotes and numbers are checked by code |
 | Hospitals | `app/hospitals.py` | Network status somebody stated for a hospital, for claims that arrive without one |
 | Rollout | `app/rollout.py` | At start-up, re-queues undecided claims that an older release handled under the wrong rules version |
 | Queue | `app/jobs.py` | DB-backed jobs, atomic claim, exponential backoff, stale-job recovery, priorities |
@@ -68,7 +71,7 @@ Change request M7 applies to admissions from 1 Jan 2027. `policies.yaml` lists `
 
 ## What the LLM does and does not do
 
-The LLM never decides money. Every rupee comes from `engine.py` reading `policies.yaml`.
+**The model can explain the wording, but it never decides the money.** Every rupee comes from `engine.py` reading `policies.yaml`.
 
 | Kept out of the LLM | Why |
 |---|---|
@@ -80,14 +83,21 @@ The LLM never decides money. Every rupee comes from `engine.py` reading `policie
 
 | Given to the LLM (optional) | Guard |
 |---|---|
-| Reading a page local OCR could not | OCR values with high confidence are kept; model items replace OCR items only if they add up to the printed total |
-| Reading clause wording for a diagnosis or bill line the tables do not know | Closed answers; used only if the quote is word for word in that clause; shown on the claim; never overrides the tables |
+| Reading a page local OCR could not | Only gaps are filled: an amount we read is never replaced. If the model filled in anything the payable amount depends on, the claim goes to an officer, who compares it with the page |
+| Reading clause wording for a diagnosis or bill line the tables do not know | Closed answers; used only if the quote is word for word in that clause; shown on the claim; never overrides the tables. The claim is worked out with and without the reading: if the amount differs, an officer must confirm it and sees both |
 | Spotting a possible exclusion (5.2) | Sends the claim to an officer; it never pays zero by itself |
+| Explaining a finished decision in plain words | Runs after the engine is done. Shown only if the quote is word for word in the clause and every number is already in the clause or in the engine's result |
 | Officer chat on one claim | Answers only from that claim's OCR text, with page citations |
+
+Calls are limited per day (`LLM_MAX_CALLS_PER_DAY`), every call is metered in rupees, and if the model is down the claim is decided without it.
 
 ## Trade-offs
 
 - **OCR first, LLM second.** Tesseract runs in our container: free, deterministic, and data stays on the server. On these documents a tuned OCR path with checksum validation reached 100% on the gold set. The vision model is a fallback for pages that fail validation. Cost: more code to maintain than a pure-LLM extractor.
+- **Hindi: translate the labels, keep one parser.** A second parser for Hindi forms would double the code that touches money. Instead the Hindi words on a page are swapped for the English labels the parser knows, at the same position, so the source highlight still works. The cost: only the words in our lists are understood (about 20 illnesses and 20 bill lines), and anything else goes to an officer.
+- **Hindi amounts must prove themselves.** A date counts fully only when two readings agree. A bill must add up, and at most one amount may be doubtful: with two, the errors can cancel out and the total still matches. A doubt becomes a question to an officer, never a fraud flag.
+- **No core, no approval.** The policy start date is only in the core system. If the core does not answer or does not know the member, the claim becomes a query instead of being answered from the ID card. This was a real mistake on our first deploy day: see the changelog.
+- **A check that could not run is a question.** Without a discharge summary, a readable diagnosis or the bill's total, some rules cannot be checked. `app/adjudication/complete.py` then makes the claim a query and names the missing part (policy clauses 7.1 and 7.2). A damaged file does not stop the other documents. A missing ID card is only a remark, because the core system confirms the member. Limit: a cut that hides nothing we need is not noticed.
 - **Database queue instead of Celery/Redis.** One container is easier to keep up until 31 Jan, and the database already survives restarts. At 40,000 claims a month (about 1 a minute) this is ample. Swap path: replace `jobs.py` with SQS + a worker service; handlers stay the same.
 - **SQLite by default.** Simple for the demo with a volume; set `DATABASE_URL` to Postgres for production (the code uses SQLAlchemy throughout).
 - **Bill total uses the items, not the printed total.** When they differ, the items are what was itemised and the printed total is the suspicious part (gold set CLM008). The mismatch is raised as `total_mismatch`.
@@ -100,4 +110,4 @@ The LLM never decides money. Every rupee comes from `engine.py` reading `policie
 
 ## Data residency
 
-Documents, OCR, rules and the database all run inside one deployable (Docker), so the whole system can sit in an Indian region (AWS ap-south-1 Mumbai, Azure Central India) or on Starr's own servers. With `LLM_PROVIDER=none` no document leaves the server. If a model is used, point `LLM_BASE_URL` at an endpoint hosted in India (Gemini on Vertex AI asia-south1, Claude on Bedrock in ap-south-1, Azure OpenAI Central India, or a self-hosted model). Details are in M1.
+Documents, OCR, rules and the database all run inside one deployable (Docker), so the whole system can sit in an Indian region (AWS ap-south-1 Mumbai, Azure Central India) or on Starr's own servers. With `LLM_PROVIDER=none` no document leaves the server. If a model is used, point `LLM_BASE_URL` at an endpoint hosted in India (GPT-5.6 on Amazon Bedrock in Mumbai, Gemini on Vertex AI asia-south1, Azure OpenAI Central India, or a self-hosted model). Details are in M1.

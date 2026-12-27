@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.2.0] — Hindi pages, and no approval while the core is down
+
+**Shipped to the live link:** not yet
+
+### What went wrong after 1.1.0, and what we changed
+
+After the first deploy `/healthz` was green, but one claim said "core system unavailable". The core password on the server had a typing mistake. Every member lookup failed, the app fell back to the ID card, and the ID card does not say when a policy started. So the waiting-period rules were skipped and **11 of the 60 claims had the wrong answer**. The password was corrected, all 64 claims on the site were processed again, and all 60 public claims then matched our reference run, with 20/20 on the gold set.
+
+A green light that hides this is a design fault, so:
+
+- **No core, no approval.** If the core does not confirm the member, the claim is a `query` with that reason, not an approval.
+- **`/healthz` reports the core login** (`"core": "ok"`, `"login refused…"` or `"not answering"`). It is tested at start-up.
+- **The claim page says it loudly** and has a "Process again" button.
+
+### Incomplete claims
+
+The same fault in another form: a check that cannot run must not count as passed. Before this version, a claim without a discharge summary could be approved, and a bill photo with the amounts cut off was rejected with ₹0.
+
+- **A missing discharge summary, or a diagnosis, admission date, bill amount, bill total or room rate that cannot be read, makes the claim a `query`.** The reason names the missing part and clauses 7.1 and 7.2.
+- **A bill that is cut off above its total** is reported as incomplete, not as `total_mismatch`.
+- **A damaged file no longer stops the claim.** The other documents are read, and an officer is told which file is broken.
+- **Two events never get the same time.** The Windows clock can stand still for 16 ms. Two claims could get the same arrival time, and then the original bill could be flagged instead of the copy. The live server runs Linux, where this was not seen.
+
+### New
+
+- **Hindi pages (bonus).** Bills, discharge summaries and prescriptions in Hindi are read on our own server, with English or Hindi digits. Unclear pages go to an officer with the doubt written out. Results and limits are in the README.
+- **"Explain in plain words" (M3).** The clauses that changed the amount, explained by the model when one is on, or shown as the policy wording when none is. The model can explain the wording, but it never decides the money: code drops any explanation with a wrong quote or a new number.
+- **Tighter limits on the model.** It is asked about clauses only for illnesses and bill lines our tables do not know (before, it was asked on every claim). It can no longer replace bill amounts that do not add up, because that could hide a tampered bill. Anything it reads that affects the amount, on a page or in a clause, is confirmed by an officer.
+- **A model inside India.** The OpenAI-style client now also works with GPT-5.6 on Amazon Bedrock in Mumbai. `python -m scripts.probe_llm` tests the settings, `LLM_MAX_CALLS_PER_DAY` limits the cost.
+
+### Not changed
+
+Rules, test hook and database tables. All 60 public claims give the same decision, amount and clauses as 1.1.0.
+
 ## [1.1.0] — change request M7 for the 2027 policy year
 
 **Shipped to the live link:** 27 Dec 2026, 2:45 am IST — https://starr-claims-demo.duckdns.org
