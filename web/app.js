@@ -93,11 +93,12 @@ async function renderClaim(id) {
   const final = C.final_decision ? `<p class="hint">Officer ${C.review_status} by ${esc(C.reviewed_by)}: ${esc(C.final_decision)} ${inr(C.final_payable)}${C.core_status ? `, core system: ${esc(C.core_status)}` : ""}${["failed", "mismatch"].includes(C.core_status) ? ' <button class="src" id="again">Send again</button>' : ""}</p>` : "";
   app.innerHTML = `<p><a href="#/queue">Back to queue</a></p>
   <h1>${esc(C.claim_id)} <span class="muted" style="font-weight:500">${esc(C.result.fields.patient_name || "")}</span></h1>
-  <p class="sub">${esc(d.plan_name || "Plan unknown")}, sum insured ${inr(d.member?.sum_insured)}, age ${esc(d.age_at_admission ?? "–")}. Member data from ${d.member_source === "core" || d.member_source === "cache" ? "the core system" : "the ID card (core system unavailable)"}.</p>
+  <p class="sub">${esc(d.plan_name || "Plan unknown")}, sum insured ${inr(d.member?.sum_insured)}, age ${esc(d.age_at_admission ?? "–")}. Member data from ${d.member_source === "id_card" ? "the ID card" : "the core system"}.</p>
+  ${corePanel(d)}
   <div class="claim">
     <section class="viewer" aria-label="Documents"><div class="thumbs" id="thumbs"></div><div class="page" id="page"></div><div class="pagecap" id="cap"></div></section>
     <section class="stack">
-      <div class="panel"><div class="verdict"><div><div class="amount num">${inr(C.payable_amount)}</div><div class="of">payable of ${inr(C.total_billed)} billed</div></div><span class="stamp d-${C.decision}">${esc(C.decision)}</span></div>
+      <div class="panel"><div class="verdict"><div><div class="amount num">${inr(C.payable_amount)}</div><div class="of">${C.decision === "query" ? "provisional, until an officer confirms: " : ""}payable of ${inr(C.total_billed)} billed</div></div><span class="stamp d-${C.decision}">${esc(C.decision)}</span></div>
         <div class="facts"><span class="type t-${esc(C.claim_type)}">${esc(TYPE[C.claim_type] || C.claim_type)} claim</span><span>${esc(d.rules_version || "2026")} policy rules, by admission date</span></div>
         ${d.reasons?.length ? `<ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}${final}</div>
       ${d.fraud?.length ? `<div class="panel fraud"><h2>Why this needs an officer</h2><ul>${d.fraud.map(f => `<li><b>${esc(f.flag.replaceAll("_", " "))}</b>: ${esc(f.detail)} ${(f.evidence || []).filter(e => e.file_index != null).map(e => srcBtn(e)).join(" ")}</li>`).join("")}</ul><p class="hint">Clause 7.4: claims with duplicate, altered or inconsistent documents are investigated.</p></div>` : ""}
@@ -105,21 +106,38 @@ async function renderClaim(id) {
       <div class="panel"><h2>Extracted details</h2><dl class="fields">${fieldRows(d)}</dl></div>
       <div class="panel"><h2>Bill, line by line</h2>${itemsTable(adj)}</div>
       <div class="panel"><h2>How the payable amount was worked out</h2><ol class="steps">${adj.steps.map(s => `<li class="${s.applied ? "on" : ""}"><span class="rule">${esc(s.rule)}</span> ${s.clause ? s.clause.split(", ").map(cl => `<button class="clause" data-cl="${esc(cl)}">${esc(cl)}</button>`).join(" ") : ""}<span class="chg num">${esc(s.before)}${s.before !== s.after ? " to " + esc(s.after) : ""}</span><div class="hint">${esc(s.explanation)}</div></li>`).join("")}</ol>
-        <div id="cite"></div>${adj.notes?.length ? `<p class="hint">${adj.notes.map(esc).join(" ")}</p>` : ""}</div>
+        <div id="cite"></div><p><button class="btn ghost small" id="ex">Explain in plain words</button></p><div id="exo"></div>${adj.notes?.length ? `<p class="hint">${adj.notes.map(esc).join(" ")}</p>` : ""}</div>
       ${reviewPanel()}
       <div class="panel"><h2>Ask about this claim's documents</h2><form id="chat" class="row" style="display:flex;gap:8px"><input id="cq" placeholder="For example: what was the room rent per day?" aria-label="Question"><button class="btn ghost">Ask</button></form><div id="ca" class="hint" style="white-space:pre-wrap;margin-top:8px"></div></div>
       <div class="panel"><h2>Audit trail</h2><ul class="timeline">${C.audit.map(a => `<li><b>${esc(a.action.replaceAll("_", " "))}</b> by ${esc(a.actor)}, ${new Date(a.ts).toLocaleString("en-IN")} <code>${esc(a.hash)}</code>${a.payload?.reason ? `<div>${esc(a.payload.reason)}</div>` : ""}</li>`).join("")}</ul></div>
     </section></div>`;
-  $("#thumbs").innerHTML = C.pages.map((p, i) => `<button class="thumb" data-i="${i}" aria-label="${esc(DOC[p.doc_type] || p.doc_type)} page"><img loading="lazy" alt="" src="/api/claims/${encodeURIComponent(C.claim_id)}/pages/${p.file_index}/${p.page_index}.jpg">${esc(DOC[p.doc_type] || p.doc_type)}</button>`).join("");
+  $("#thumbs").innerHTML = C.pages.map((p, i) => `<button class="thumb" data-i="${i}" aria-label="${esc(DOC[p.doc_type] || p.doc_type)} page"><img loading="lazy" alt="" src="/api/claims/${encodeURIComponent(C.claim_id)}/pages/${p.file_index}/${p.page_index}.jpg">${esc(DOC[p.doc_type] || p.doc_type)}${pageMeta(p).language === "hi" ? ' <span class="type">Hindi</span>' : ""}</button>`).join("");
   document.querySelectorAll(".thumb").forEach(b => b.onclick = () => showPage(+b.dataset.i));
   document.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { const [fi, pi, bb] = JSON.parse(b.dataset.src); showPage(C.pages.findIndex(p => p.file_index === fi && p.page_index === pi), bb); });
   document.querySelectorAll(".clause").forEach(b => b.onclick = () => { const c = d.citations?.[b.dataset.cl]; $("#cite").innerHTML = c ? `<div class="cite"><b>${esc(c.policy)}, clause ${esc(c.clause)}</b><br>${esc(c.text)}</div>` : ""; });
   wireReview();
+  if ($("#rp")) $("#rp").onclick = async () => { try { await api(`/api/claims/${encodeURIComponent(C.claim_id)}/reprocess`, { method: "POST" }); renderClaim(C.claim_id); } catch (e) { $("#rpe").textContent = e.message; } };
+  $("#ex").onclick = explain;
   document.querySelectorAll("[data-net]").forEach(b => b.onclick = async () => { try { await api(`/api/claims/${encodeURIComponent(C.claim_id)}/network`, { method: "POST", body: JSON.stringify({ network: b.dataset.net === "true" }) }); renderClaim(C.claim_id); } catch (e) { $("#ne").textContent = e.message; } });
   if ($("#again")) $("#again").onclick = async () => { try { await api(`/api/claims/${encodeURIComponent(C.claim_id)}/push`, { method: "POST" }); } catch (e) { $("#re").textContent = e.message; } renderClaim(C.claim_id); };
   $("#chat").onsubmit = async (e) => { e.preventDefault(); $("#ca").textContent = "Reading the documents…"; try { const r = await api(`/api/claims/${C.claim_id}/chat`, { method: "POST", body: JSON.stringify({ question: $("#cq").value }) }); $("#ca").textContent = r.answer; } catch (err) { $("#ca").textContent = err.message; } };
   showPage(Math.max(0, C.pages.findIndex(p => p.doc_type === "bill")));
 }
+
+function corePanel(d) {
+  if (!(d.hard_blockers || []).includes("core_unavailable")) return "";
+  return `<div class="panel ask"><h2>The core system did not confirm this member</h2><p>The policy start date is not known, so the waiting periods are not checked. Do not pay on this answer yet.</p>
+  ${C.review_status === "pending" ? '<p><button class="btn small" id="rp">Process again</button></p>' : ""}<p class="hint">${esc(d.core_error || "")}</p><p class="err" id="rpe"></p></div>`;
+}
+async function explain() {
+  $("#exo").innerHTML = '<p class="hint">Reading the clauses…</p>';
+  try {
+    const r = await api(`/api/claims/${encodeURIComponent(C.claim_id)}/explain`, { method: "POST" });
+    $("#exo").innerHTML = (r.points.map(p => `<div class="cite"><b>Clause ${esc(p.clause)}</b><br>${p.plain ? `${esc(p.plain)}<br><span class="hint">Policy wording: “${esc(p.quote)}”</span>` : esc(p.text)}</div>`).join("") || '<p class="hint">No clause changed the amount on this claim.</p>')
+      + `<p class="hint">${r.mode === "llm" ? "Written by the model from the clause wording. It can explain the wording, but it never decides the money: a sentence with a wrong quote or a new number is not shown." : "This is the policy wording itself. No model is switched on."}</p>`;
+  } catch (e) { $("#exo").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function pageMeta(p) { return C.detail.pages.find(x => x.file_index === p.file_index && x.page_index === p.page_index) || {}; }
 
 function networkPanel(d) {
   const say = C.network === true ? "In Starr's network" : C.network === false ? "Outside Starr's network" : "Not known";
@@ -160,9 +178,9 @@ function showPage(i, bbox) {
   curPage = i; const p = C.pages[i];
   document.querySelectorAll(".thumb").forEach((t, k) => t.classList.toggle("on", k === i));
   $("#page").innerHTML = `<img alt="${esc(DOC[p.doc_type])} page" src="/api/claims/${encodeURIComponent(C.claim_id)}/pages/${p.file_index}/${p.page_index}.jpg">${bbox ? `<div class="hl" style="left:${bbox[0] * 100 - .6}%;top:${bbox[1] * 100 - .4}%;width:${(bbox[2] - bbox[0]) * 100 + 1.2}%;height:${(bbox[3] - bbox[1]) * 100 + .8}%"></div>` : ""}`;
-  const meta = C.detail.pages.find(x => x.file_index === p.file_index && x.page_index === p.page_index) || {};
+  const meta = pageMeta(p);
   const fname = C.files.find(f => f.position === p.file_index)?.filename || "";
-  $("#cap").innerHTML = `<span>${esc(DOC[p.doc_type])}, file ${p.file_index + 1}${fname ? ` (${esc(fname)})` : ""}</span><span>read by ${esc(meta.engine || "OCR")}</span>`;
+  $("#cap").innerHTML = `<span>${esc(DOC[p.doc_type])}, file ${p.file_index + 1}${fname ? ` (${esc(fname)})` : ""}</span><span>${meta.language === "hi" ? "Hindi page, " : ""}read by ${esc(meta.engine || "OCR")}</span>`;
   if (bbox) $("#page").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function reviewPanel() {
